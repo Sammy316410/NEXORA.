@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
+import { demoModeEnabled } from "@/lib/demo";
 import { getHotel, listRooms, listServices, listStaff, setRoomStatus, findRoomByNumber } from "@/lib/hotel";
 import {
   assignRequest,
@@ -81,10 +82,13 @@ async function resolveActor(hotel: Hotel, staff: Staff[], actor: { email?: unkno
     const match = staff.find((s) => s.email.toLowerCase() === email);
     if (match) return match;
   }
-  // Demo: Workpeg accounts won't match the seeded @ambercoast.demo emails, so act
-  // for a named stand-in (NEXORA_BRIDGE_DEFAULT_ACTOR, default the front desk lead).
-  if (process.env.NEXORA_DEMO_MODE === "true") {
-    const fallback = (process.env.NEXORA_BRIDGE_DEFAULT_ACTOR ?? "grace@ambercoast.demo").toLowerCase();
+  // Demo only: Workpeg accounts won't match the seeded @ambercoast.demo emails, so act
+  // for a named stand-in. This needs demo mode (in production also
+  // NEXORA_ALLOW_DEMO_IN_PRODUCTION=true) AND NEXORA_BRIDGE_DEFAULT_ACTOR set
+  // explicitly. There is no built-in default actor: without both, the caller can
+  // read but cannot change anything.
+  const fallback = process.env.NEXORA_BRIDGE_DEFAULT_ACTOR?.trim().toLowerCase();
+  if (demoModeEnabled() && fallback) {
     return staff.find((s) => s.email.toLowerCase() === fallback) ?? null;
   }
   return null;
