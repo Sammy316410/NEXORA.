@@ -8,7 +8,7 @@ test("development: nothing set falls back to the sandbox, with a note", () => {
   const cfg = paymentsConfig({});
   assert.equal(cfg.providerId, "sandbox");
   assert.equal(cfg.problem, null);
-  assert.ok(cfg.note);
+  assert.notEqual(cfg.note, null);
 });
 
 test("development: sandbox works without any extra flag", () => {
@@ -20,28 +20,28 @@ test("development: sandbox works without any extra flag", () => {
 
 test("production: an unset provider refuses payments instead of using the sandbox", () => {
   const cfg = paymentsConfig({ ...PROD });
-  assert.ok(cfg.problem);
-  assert.match(cfg.problem, /not set/);
+  assert.notEqual(cfg.problem, null);
+  assert.match(cfg.problem ?? "", /not set/);
   assert.equal(cfg.label, "Not configured");
 });
 
 test("production: a blank provider counts as unset", () => {
-  assert.ok(paymentsConfig({ ...PROD, PAYMENT_PROVIDER: "   " }).problem);
+  assert.notEqual(paymentsConfig({ ...PROD, PAYMENT_PROVIDER: "   " }).problem, null);
 });
 
 test("production: sandbox is refused unless explicitly allowed", () => {
   const refused = paymentsConfig({ ...PROD, PAYMENT_PROVIDER: "sandbox" });
-  assert.ok(refused.problem);
-  assert.match(refused.problem, /PAYMENTS_ALLOW_SANDBOX/);
-  assert.ok(paymentsConfig({ ...PROD, PAYMENT_PROVIDER: "sandbox", PAYMENTS_ALLOW_SANDBOX: "yes" }).problem);
+  assert.notEqual(refused.problem, null);
+  assert.match(refused.problem ?? "", /PAYMENTS_ALLOW_SANDBOX/);
+  assert.notEqual(paymentsConfig({ ...PROD, PAYMENT_PROVIDER: "sandbox", PAYMENTS_ALLOW_SANDBOX: "yes" }).problem, null);
   assert.equal(paymentsConfig({ ...PROD, PAYMENT_PROVIDER: "sandbox", PAYMENTS_ALLOW_SANDBOX: "true" }).problem, null);
 });
 
 test("an unknown provider refuses payments in every environment", () => {
   for (const env of [{}, PROD]) {
     const cfg = paymentsConfig({ ...env, PAYMENT_PROVIDER: "stripe" });
-    assert.ok(cfg.problem, "expected a problem");
-    assert.match(cfg.problem, /Unknown PAYMENT_PROVIDER/);
+    assert.notEqual(cfg.problem, null);
+    assert.match(cfg.problem ?? "", /Unknown PAYMENT_PROVIDER/);
     assert.equal(cfg.label, "Not configured");
   }
 });
@@ -74,7 +74,7 @@ test("paystack live key is blocked unless PAYMENTS_ALLOW_LIVE is exactly true", 
   const blocked = paymentsConfig(base);
   assert.equal(blocked.mode, "live");
   assert.match(blocked.problem ?? "", /live payments are blocked/);
-  assert.ok(paymentsConfig({ ...base, PAYMENTS_ALLOW_LIVE: "1" }).problem);
+  assert.notEqual(paymentsConfig({ ...base, PAYMENTS_ALLOW_LIVE: "1" }).problem, null);
   const allowed = paymentsConfig({ ...base, PAYMENTS_ALLOW_LIVE: "true" });
   assert.equal(allowed.mode, "live");
   assert.equal(allowed.problem, null);
