@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { attempt, type ActionResult } from "@/lib/action-result";
 import { actorFor, requireManager } from "@/lib/auth";
+import { demoModeEnabled } from "@/lib/demo";
 import {
   checkIn,
   checkOut,
@@ -165,11 +166,18 @@ export async function revokeAccessAction(reservationId: string): Promise<ActionR
   });
 }
 
-/** Demo launcher: rebuild the demo data. Only when NEXORA_DEMO_MODE=true. */
+/**
+ * Demo launcher: rebuild the demo data. Managers only, and only while demo mode is
+ * on (NEXORA_DEMO_MODE=true; in production also NEXORA_ALLOW_DEMO_IN_PRODUCTION=true).
+ * The demo password must be set explicitly; there is no built-in default here.
+ */
 export async function resetDemoAction(): Promise<ActionResult> {
   return attempt(async () => {
-    if (process.env.NEXORA_DEMO_MODE !== "true") throw new EngineError("Demo mode is off.", "forbidden");
-    const result = await seedDemo(db(), { password: process.env.DEMO_STAFF_PASSWORD || "nexora-demo-2026" });
+    await requireManager();
+    if (!demoModeEnabled()) throw new EngineError("Demo mode is off.", "forbidden");
+    const password = process.env.DEMO_STAFF_PASSWORD?.trim();
+    if (!password) throw new EngineError("DEMO_STAFF_PASSWORD is not set, so the demo accounts can't be rebuilt.", "forbidden");
+    const result = await seedDemo(db(), { password });
     await ping([{ topic: topics.hotel(result.hotelId), payload: { kind: "reset" } }]);
     revalidatePath("/", "layout");
     return { ok: true, message: `Demo reset: ${result.requests} requests rebuilt. Request codes restart at NX-1042.` };
