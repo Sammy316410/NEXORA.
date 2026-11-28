@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getStaff, homeFor } from "@/lib/auth";
+import { demoModeEnabled } from "@/lib/demo";
 import { workpegConfig } from "@/lib/workpeg";
 import { signIn } from "@/app/actions/staff";
 import { LoginForm } from "@/components/login-form";
@@ -33,7 +34,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const staff = await getStaff();
   if (staff) redirect(homeFor(staff));
   const wp = workpegConfig();
-  const demo = process.env.NEXORA_DEMO_MODE === "true";
+  const demo = demoModeEnabled();
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
