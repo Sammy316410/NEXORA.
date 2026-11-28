@@ -171,38 +171,44 @@ async function liveKey(): Promise<{ key: string; business: string } | null> {
 /**
  * Add a guest's request to the NEXORA peg's Guest requests table, so it shows
  * on the Board in Workpeg. Column ids are the peg's (peg/ui/pages/board.py).
+ *
+ * A network failure or timeout is recorded in integration_events instead of
+ * escaping to a background wrapper that would swallow it. Retries belong to the
+ * outbox planned for a later phase.
  */
 export async function pushGuestRequestToPeg(req: RequestView): Promise<void> {
   const live = await liveKey();
   if (!live) return;
   const guest = req.guest ? [req.guest.first_name, req.guest.last_name].filter(Boolean).join(" ") : "";
   const note = [req.note?.trim(), `NEXORA guest portal, request ${req.code}`].filter(Boolean).join(" | ");
-  const res = await fetch(`${workpegConfig().apiBase}/v1/inbound/rows/`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${live.key}`,
-      "Idempotency-Key": `nexora-${req.id}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      data: {
-        title: req.quantity > 1 ? `${req.title} x${req.quantity}` : req.title,
-        room: req.room?.number ?? "",
-        department: req.department_id,
-        priority: req.priority,
-        status: "new",
-        guest,
-        note,
-        source: "guest_form",
+  let ok = false;
+  let detail: string;
+  try {
+    const res = await fetch(`${workpegConfig().apiBase}/v1/inbound/rows/`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${live.key}`,
+        "Idempotency-Key": `nexora-${req.id}`,
+        "Content-Type": "application/json",
       },
-    }),
-    signal: AbortSignal.timeout(10_000),
-  });
-  const ok = res.status === 201 || res.status === 200;
-  await logIntegration(
-    req.hotel_id,
-    "peg.inbound_row",
-    ok ? "ok" : "error",
-    ok ? `${req.code} added to the peg's Guest requests` : `${req.code}: Workpeg answered ${res.status}`,
-  );
+      body: JSON.stringify({
+        data: {
+          title: req.quantity > 1 ? `${req.title} x${req.quantity}` : req.title,
+          room: req.room?.number ?? "",
+          department: req.department_id,
+          priority: req.priority,
+          status: "new",
+          guest,
+          note,
+          source: "guest_form",
+        },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    ok = res.status === 201 || res.status === 200;
+    detail = ok ? `${req.code} added to the peg's Guest requests` : `${req.code}: Workpeg answered ${res.status}`;
+  } catch (err) {
+    detail = `${req.code}: could not reach Workpeg (${err instanceof Error ? err.message : String(err)})`;
+  }
+  await logIntegration(req.hotel_id, "peg.inbound_row", ok ? "ok" : "error", detail);
 }
