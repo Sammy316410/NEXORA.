@@ -360,7 +360,8 @@ async function main() {
   setEnv({ PAYMENT_PROVIDER: "paystack", PAYSTACK_SECRET_KEY: "sk_live_not_a_real_key", PAYMENTS_ALLOW_LIVE: "true" });
   check("live key + PAYMENTS_ALLOW_LIVE=true: live mode enabled", paymentsConfig().mode === "live" && paymentsConfig().problem === null);
   setEnv({ PAYMENT_PROVIDER: "flutterwave" });
-  check("unknown provider falls back to the sandbox with a note", paymentsConfig().providerId === "sandbox" && !!paymentsConfig().note);
+  check("unknown provider takes no payments, with a clear reason", /Unknown PAYMENT_PROVIDER/.test(paymentsConfig().problem ?? ""));
+  await expectThrows("unknown provider: checkout refused", () => activeProvider(), (e) => e instanceof PaymentError && e.code === "config");
   restoreEnv();
   setEnv({ PAYMENT_PROVIDER: "sandbox" });
 
