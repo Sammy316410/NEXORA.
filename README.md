@@ -58,7 +58,7 @@ The full details are in [Architecture](#architecture).
 
 ## Quick start (local)
 
-Needs Node 22+ and Docker Desktop (running).
+Needs Node 22+ (enforced by `engines` in `package.json`) and Docker Desktop (running).
 
 ```bash
 npm install
@@ -66,6 +66,7 @@ npm run db:start          # local Supabase in Docker; prints URL and keys
 cp .env.example .env.local
 # paste the printed API URL, publishable key and secret key into .env.local
 # set NEXORA_SESSION_SECRET (e.g. `openssl rand -hex 32`)
+# set NEXORA_BRIDGE_SECRET the same way (32+ characters) if you use the Workpeg bridge or run `npm run test:e2e`
 npm run db:seed           # Amber Coast Hotel: 48 rooms, 11 staff, 41 stays, ~180 requests
 npm run dev               # http://localhost:3000
 ```
@@ -122,6 +123,7 @@ src/components/     UI kit (ui.tsx, status.tsx), guest/, staff/, dashboard/, cli
 supabase/           migrations (schema + RLS lockdown, payments)
 workpeg/            the NEXORA peg: manifest actions, skill, bridge function (Python)
 scripts/            seed.ts, e2e.ts, e2e-payments.ts
+docs/phase-0/       Phase 0 notes: commit errata, proposed CI workflow
 ```
 
 ## Payments (test mode for the hackathon)
@@ -152,6 +154,30 @@ Sandbox test cards (any other number is refused):
 
 **Bank transfer** on the sandbox page confirms after about 6 seconds, the way real transfers do.
 
+## Production and security requirements
+
+These came out of Phase 0 of the production hardening. They matter before NEXORA holds real guest, staff or payment data.
+
+**Demo mode is off by default in production.** `NEXORA_DEMO_MODE=true` alone does nothing when `NODE_ENV=production`; a deliberate demo deployment also needs `NEXORA_ALLOW_DEMO_IN_PRODUCTION=true`. Never set either where real data lives: demo mode opens passwordless staff login and a data-reset button. **Reset demo** is manager-only and refuses to run unless `DEMO_STAFF_PASSWORD` is set (there is no built-in password).
+
+**Payments fail closed.** In production, set `PAYMENT_PROVIDER` explicitly. An unset or unknown provider takes no payments (it no longer falls back to the sandbox). The sandbox in production needs `PAYMENTS_ALLOW_SANDBOX=true`. Live Paystack needs an `sk_live_…` key and `PAYMENTS_ALLOW_LIVE=true`. Verifying existing payments and webhooks keeps working either way.
+
+**Workpeg bridge.** `NEXORA_BRIDGE_SECRET` must be at least 32 characters; a shorter one is refused and the bridge answers 503 (the server log names the setting, never its value). A Workpeg user whose email matches no NEXORA staff member can read but cannot change anything. `NEXORA_BRIDGE_DEFAULT_ACTOR` is a demo-only stand-in and needs demo mode.
+
+**Rotating the bridge secret (no downtime).** Generate the new value yourself (`openssl rand -hex 32`) and put it only in the hosting settings. Never in a commit or a chat.
+
+1. NEXORA host: set `NEXORA_BRIDGE_SECRET_NEXT` to the new value and redeploy. NEXORA now accepts both.
+2. Workpeg function: set its `NEXORA_BRIDGE_SECRET` to the new value and redeploy it. Run one action to check.
+3. NEXORA host: set `NEXORA_BRIDGE_SECRET` to the new value, delete `NEXORA_BRIDGE_SECRET_NEXT`, redeploy. The old secret is refused from here on.
+
+**Security headers** on every route: `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN` and `Strict-Transport-Security`.
+
+**Content-Security-Policy is report-only.** A `Content-Security-Policy-Report-Only` header is sent, and browsers post violations to `/api/csp-report`, which logs one short line each (`[csp-report] ...`; it never logs a path, query or guest token). Nothing is blocked. Before it is enforced: walk through the guest portal (`/g/<token>` then `/guest`), the staff app (`/staff`), the manager dashboard (`/dashboard`) and a payment return (`/pay/...`) with the header on, read the `[csp-report]` lines in the host's logs, fix or allow what is real, and move scripts from `'unsafe-inline'` to per-request nonces.
+
+**Not done yet:** login, demo and bridge rate limiting (a database-backed design is proposed and awaiting review), and a repository-wide secret scan.
+
+**Deployments that relied on the old defaults will change behaviour when this work is merged.** The hackathon demo at the live link above runs in demo mode with sandbox payments. After a merge it also needs `NEXORA_ALLOW_DEMO_IN_PRODUCTION=true`, `PAYMENTS_ALLOW_SANDBOX=true`, `PAYMENT_PROVIDER=sandbox`, a `DEMO_STAFF_PASSWORD`, and a 32+ character `NEXORA_BRIDGE_SECRET`, or demo login, Reset demo, sandbox checkout and the Workpeg bridge will stop working. If that deployment holds anything other than demo data, treat it as real.
+
 ## Environment variables
 
 See `.env.example`. Only the three Supabase values and `NEXORA_SESSION_SECRET` are needed to run. Everything else switches features on.
@@ -160,12 +186,17 @@ See `.env.example`. Only the three Supabase values and `NEXORA_SESSION_SECRET` a
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` | Database, auth, realtime. The secret key is server only. |
 | `NEXORA_SESSION_SECRET` | Signs guest sessions. 32+ random characters. |
-| `NEXORA_DEMO_MODE` | `true` shows the launcher, one-tap demo profiles and Reset demo. |
+| `NEXORA_DEMO_MODE` | `true` shows the launcher, one-tap demo profiles and Reset demo. In production it also needs `NEXORA_ALLOW_DEMO_IN_PRODUCTION`. |
+| `NEXORA_ALLOW_DEMO_IN_PRODUCTION` | `true` lets demo mode run when `NODE_ENV=production`. Only for a deliberate demo deployment. |
+| `DEMO_STAFF_PASSWORD` | Password for the seeded demo staff accounts. Reset demo refuses to run without it. |
 | `ANTHROPIC_API_KEY` | Optional: Claude for request sorting and the shift summary (`NEXORA_AI_MODEL` overrides the model). |
 | `WORKPEG_CLIENT_ID`, `WORKPEG_CLIENT_SECRET` | Sign in with Workpeg. Register `{APP_URL}/auth/workpeg/callback`. |
 | `WORKPEG_PK`, `WORKPEG_BUSINESS_ID` | Mirror requests into Workpeg Tables. |
-| `NEXORA_BRIDGE_SECRET` | Shared with the peg function for Workpeg AI actions. |
-| `PAYMENT_PROVIDER` | `sandbox` (default) or `paystack`. |
+| `NEXORA_BRIDGE_SECRET` | Shared with the peg function for Workpeg AI actions. 32+ characters, or the bridge answers 503. |
+| `NEXORA_BRIDGE_SECRET_NEXT` | Optional, only while rotating: a second accepted secret (32+ characters). |
+| `NEXORA_BRIDGE_DEFAULT_ACTOR` | Demo only: staff email the bridge acts as for an unmatched Workpeg user. No default. |
+| `PAYMENT_PROVIDER` | `sandbox` or `paystack`. In production an unset or unknown value takes no payments. |
+| `PAYMENTS_ALLOW_SANDBOX` | `true` lets the sandbox gateway run in production. Not for real guests. |
 | `PAYSTACK_SECRET_KEY` | Paystack secret key, server only. `sk_test_…` means test mode. |
 | `PAYMENTS_ALLOW_LIVE` | Must be `true` before an `sk_live_…` key can take real money. Leave it unset for the hackathon. |
 | `PAYMENT_CURRENCY` | Default `NGN`. |
@@ -175,14 +206,18 @@ See `.env.example`. Only the three Supabase values and `NEXORA_SESSION_SECRET` a
 
 ```bash
 npm run typecheck && npm run lint && npm run build
+npm test               # unit tests: no database, no network (demo guard, payments config, bridge auth, CSP reports, SLA, formatting)
 npm run test:e2e       # with `npm run dev` running: core loop, routing rules, Workpeg AI bridge
 npm run test:payments  # no dev server needed: checkout, failures, transfers, refunds, webhooks, Paystack (mocked), live-key guard
+(cd workpeg/function && python -I -m unittest -v)   # the Workpeg function, against a local stub server
 ```
+
+`npm test` and the Python tests need no database or credentials and are what CI runs. `test:e2e` and `test:payments` need a local Supabase and **reset the demo data when they start and finish**, so never point `.env.local` at a database that holds real data. `test:e2e` also needs `NEXORA_BRIDGE_SECRET` (32+ characters) in `.env.local`.
 
 ## Deploying (Vercel + hosted Supabase)
 
 1. Create a Supabase project. Run `npx supabase link --project-ref <ref>`, then `npx supabase db push` to apply the migration.
-2. Seed it: put the hosted URL and secret key in `.env.local` temporarily, run `npm run db:seed`, then restore the local values.
+2. Seed it (**demo deployments only**: seeding rebuilds the demo hotel and its data): put the hosted URL and secret key in `.env.local` temporarily, run `npm run db:seed`, then restore the local values. Never run the seed, `db:reset` or the e2e scripts against a database that holds real data.
 3. Import the repo into Vercel. Set the env vars above for Production, with `APP_URL` set to the production URL. Deploy.
 4. For Paystack test mode, set the webhook URL in the Paystack dashboard (Settings → API Keys & Webhooks) to `{APP_URL}/api/payments/webhook/paystack`.
 5. Print the room QR cards from Reservations, or use the launcher's QR code.

@@ -1,0 +1,64 @@
+# PROPOSED CI workflow, version 2. This file does nothing where it is.
+# To use it: add its contents as .github/workflows/ci.yml on the phase-0/safety-net
+# branch (GitHub web editor: Add file > Create new file, name it
+# .github/workflows/ci.yml). Nothing here deploys anything or needs any secret.
+#
+# What each job runs, with no environment variables, database or network service:
+#   web            type check, lint, `npm test` (node:test via tsx)
+#   bridge-function  Python unit tests for workpeg/function against a local stub server
+#   audit          npm audit, REPORT ONLY (never fails the workflow)
+# Not run here: `npm run build`, `npm run test:e2e`, `npm run test:payments`.
+# The last two need a local Supabase and reset demo data; build may need env vars.
+name: CI
+on:
+  push:
+    branches: [main, "phase-0/**"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+jobs:
+  web:
+    name: Typecheck, lint, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Generate Next.js types (next-env.d.ts is gitignored)
+        run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+  bridge-function:
+    name: Workpeg bridge function tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - working-directory: workpeg/function
+        run: python -I -m unittest -v
+  audit:
+    name: Dependency audit (report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: npm audit, production dependencies
+        run: npm audit --omit=dev || true
+      - name: npm audit, all dependencies
+        run: npm audit || true
+      - name: npm audit, mobile app (only if it has a lockfile)
+        if: hashFiles('mobile/package-lock.json') != ''
+        working-directory: mobile
+        run: npm audit || true
