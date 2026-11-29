@@ -15,7 +15,8 @@ from unittest import mock
 from app import main as fn
 from tests.stub_bridge import BRIDGE_PATH, StubBridge
 
-SECRET = "test-secret"
+# The function refuses secrets under 32 characters, so the test secret is longer.
+SECRET = "nexora-test-secret-0123456789abcdef-0123456789"
 STAFF = {"email": "chidi@lagosgrand.ng", "first_name": "Chidi",
          "last_name": "Okeke"}
 AGENT = {"actor": "agent", "staff": STAFF}
@@ -116,10 +117,10 @@ class AuthHeaderTests(BridgeCase):
     def test_sends_bridge_secret_as_bearer_token(self):
         fn.main(AGENT, {"action": "list_rooms", "status": "cleaning"})
         self.assertEqual(self.only_request()["headers"]["authorization"],
-                         "Bearer test-secret")
+                         f"Bearer {SECRET}")
 
     def test_wrong_secret_is_refused_by_bridge(self):
-        with mock.patch.dict(os.environ, {"NEXORA_BRIDGE_SECRET": "wrong"}):
+        with mock.patch.dict(os.environ, {"NEXORA_BRIDGE_SECRET": "x" * 40}):
             with self.assertRaisesRegex(fn.NexoraBridgeError,
                                         r"HTTP 401.*bad bridge secret"):
                 fn.main(AGENT, {"action": "list_rooms"})
@@ -137,6 +138,32 @@ class AuthHeaderTests(BridgeCase):
                                         "NEXORA_API_URL is not set"):
                 fn.main(AGENT, {"action": "list_rooms"})
         self.assertEqual(self.bridge.requests, [])
+
+
+class SecretStrengthTests(BridgeCase):
+    def test_short_secret_is_refused_before_sending(self):
+        short = "s" * 31
+        with mock.patch.dict(os.environ, {"NEXORA_BRIDGE_SECRET": short}):
+            with self.assertRaisesRegex(
+                    fn.NexoraBridgeError, "shorter than 32 characters") as ctx:
+                fn.main(AGENT, {"action": "list_rooms"})
+        self.assertNotIn(short, str(ctx.exception))
+        self.assertEqual(self.bridge.requests, [])
+
+    def test_exactly_32_characters_is_accepted(self):
+        exact = "k" * 32
+        self.bridge.secret = exact
+        self.addCleanup(setattr, self.bridge, "secret", SECRET)
+        with mock.patch.dict(os.environ, {"NEXORA_BRIDGE_SECRET": exact}):
+            fn.main(AGENT, {"action": "list_rooms"})
+        self.assertEqual(len(self.bridge.requests), 1)
+
+    def test_secret_never_appears_in_error_messages(self):
+        wrong = "x" * 40
+        with mock.patch.dict(os.environ, {"NEXORA_BRIDGE_SECRET": wrong}):
+            with self.assertRaises(fn.NexoraBridgeError) as ctx:
+                fn.main(AGENT, {"action": "list_rooms"})
+        self.assertNotIn(wrong, str(ctx.exception))
 
 
 class ActorTests(unittest.TestCase):

@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
+import { authorizeBridge, bridgeSecrets, MIN_BRIDGE_SECRET_LENGTH, redactSecrets } from "@/lib/bridge-auth";
 import { demoModeEnabled } from "@/lib/demo";
 import { getHotel, listRooms, listServices, listStaff, setRoomStatus, findRoomByNumber } from "@/lib/hotel";
 import {
@@ -16,7 +16,7 @@ import {
 import { classifyRequest } from "@/lib/ai";
 import { getInsights, getOverview } from "@/lib/stats";
 import { shiftSummary } from "@/lib/ai/summary";
-import { logIntegration, workpegConfig } from "@/lib/workpeg";
+import { logIntegration } from "@/lib/workpeg";
 import { DEPARTMENT_LABEL, PRIORITY_LABEL, ROOM_STATUS_LABEL, STATUS_LABEL } from "@/lib/labels";
 import { dueState, OPEN_STATUSES, waitingMinutes } from "@/lib/sla";
 import { firstName, fmtTime, minutesBetween } from "@/lib/format";
@@ -39,12 +39,6 @@ class BridgeError extends Error {
   ) {
     super(message);
   }
-}
-
-function secretMatches(header: string | null, secret: string): boolean {
-  const given = Buffer.from((header ?? "").replace(/^Bearer\s+/i, ""));
-  const expected = Buffer.from(secret);
-  return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 function str(v: unknown): string {
@@ -249,9 +243,19 @@ async function run(action: string, params: Record<string, unknown>, hotel: Hotel
 }
 
 export async function POST(request: Request) {
-  const cfg = workpegConfig();
-  if (!cfg.bridgeSecret) return Response.json({ ok: false, error: "Bridge not configured (NEXORA_BRIDGE_SECRET)." }, { status: 503 });
-  if (!secretMatches(request.headers.get("authorization"), cfg.bridgeSecret)) {
+  const auth = authorizeBridge(request.headers.get("authorization"));
+  if (auth === "not_configured") {
+    // Say which setting is wrong in the server log (the name, never the value).
+    const { tooShort } = bridgeSecrets();
+    console.error(
+      "[bridge] not configured:",
+      tooShort.length
+        ? `${tooShort.join(", ")} must be at least ${MIN_BRIDGE_SECRET_LENGTH} characters`
+        : "NEXORA_BRIDGE_SECRET is not set",
+    );
+    return Response.json({ ok: false, error: "Bridge not configured." }, { status: 503 });
+  }
+  if (auth === "unauthorized") {
     return Response.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
 
@@ -264,7 +268,7 @@ export async function POST(request: Request) {
   const action = str(body.action);
   const params = (body.params && typeof body.params === "object" ? body.params : {}) as Record<string, unknown>;
   if (!READS.has(action) && !WRITES.has(action)) {
-    return Response.json({ ok: false, error: `Unknown action "${action}".` }, { status: 404 });
+    return Response.json({ ok: false, error: `Unknown action "${action.slice(0, 40)}".` }, { status: 404 });
   }
 
   const hotel = await getHotel();
@@ -274,13 +278,14 @@ export async function POST(request: Request) {
 
   try {
     const result = await run(action, params, hotel, staff, who);
-    const target = str(params.code) || str(params.room);
+    // Only a short code or room number is logged, never the rest of the body.
+    const target = (str(params.code) || str(params.room)).slice(0, 40);
     await logIntegration(hotel.id, `Workpeg AI: ${action}${target ? ` ${target}` : ""}${forWhom}`, "ok");
     return Response.json({ ok: true, result });
   } catch (err) {
     const status = err instanceof BridgeError ? err.status : err instanceof EngineError ? (err.code === "not_found" ? 404 : 409) : 500;
-    const message = err instanceof Error ? err.message : "Bridge error";
-    if (status === 500) console.error("[bridge]", err);
+    const message = redactSecrets(err instanceof Error ? err.message : "Bridge error");
+    if (status === 500) console.error("[bridge]", redactSecrets(err instanceof Error ? (err.stack ?? err.message) : String(err)));
     await logIntegration(hotel.id, `Workpeg AI: ${action}${forWhom}`, status === 403 ? "blocked" : "error", message);
     return Response.json({ ok: false, error: status === 500 ? "NEXORA hit an error. Try again." : message }, { status });
   }
