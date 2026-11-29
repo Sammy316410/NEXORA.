@@ -31,6 +31,13 @@ Configuration
 either is unset, they are read from ``app/bridge_config.json`` (gitignored).
 That file is a fallback for platforms that cannot inject environment
 variables into the container.
+
+The bridge secret must be at least 32 characters (``openssl rand -hex 32``);
+a shorter one is refused before anything is sent. This function sends one
+secret. To rotate it without downtime, NEXORA accepts a second one,
+``NEXORA_BRIDGE_SECRET_NEXT``, while both are set: add the new secret to
+NEXORA as ``_NEXT``, change this function's ``NEXORA_BRIDGE_SECRET`` to the
+new value, then promote it on the NEXORA side. See the main README.
 """
 import json
 import os
@@ -43,6 +50,9 @@ BRIDGE_PATH = "/api/workpeg/actions"
 TIMEOUT_SECONDS = 15
 VIA = "workpeg_ai"
 CONFIG_FILE = Path(__file__).with_name("bridge_config.json")
+
+#: Shortest bridge secret this function will send. Matches the NEXORA side.
+MIN_SECRET_LENGTH = 32
 
 #: action name -> (required params, optional params). Mirrors workpeg.json.
 ACTIONS = {
@@ -237,6 +247,12 @@ def call_bridge(action, params, actor):
         raise NexoraBridgeError(
             "NEXORA_BRIDGE_SECRET is not set, so the NEXORA bridge would "
             "refuse the call.")
+    if len(secret) < MIN_SECRET_LENGTH:
+        # Say what is wrong, never the value.
+        raise NexoraBridgeError(
+            f"NEXORA_BRIDGE_SECRET is shorter than {MIN_SECRET_LENGTH} "
+            "characters, so it is refused. Generate a longer one, for "
+            "example with `openssl rand -hex 32`.")
 
     endpoint = bridge_url(base)
     body = json.dumps(
