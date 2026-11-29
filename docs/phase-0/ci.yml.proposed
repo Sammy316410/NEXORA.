@@ -1,12 +1,13 @@
-# PROPOSED CI workflow, version 2. This file does nothing where it is.
+# PROPOSED CI workflow, version 2.1. This file does nothing where it is.
 # To use it: add its contents as .github/workflows/ci.yml on the phase-0/safety-net
 # branch (GitHub web editor: Add file > Create new file, name it
 # .github/workflows/ci.yml). Nothing here deploys anything or needs any secret.
 #
 # What each job runs, with no environment variables, database or network service:
-#   web            type check, lint, `npm test` (node:test via tsx)
+#   web              type check, lint, `npm test` (node:test via tsx)
 #   bridge-function  Python unit tests for workpeg/function against a local stub server
-#   audit          npm audit, REPORT ONLY (never fails the workflow)
+#   audit            npm audit, REPORT ONLY (never fails the workflow)
+#   secret-scan      gitleaks over the full git history, REPORT ONLY, findings redacted
 # Not run here: `npm run build`, `npm run test:e2e`, `npm run test:payments`.
 # The last two need a local Supabase and reset demo data; build may need env vars.
 name: CI
@@ -62,3 +63,15 @@ jobs:
         if: hashFiles('mobile/package-lock.json') != ''
         working-directory: mobile
         run: npm audit || true
+  secret-scan:
+    name: Secret scan (report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Reports without failing the workflow. A red job here means a finding to look at.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # --redact keeps any finding's secret out of the log.
+      - name: gitleaks over the full history
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.18.4 detect --source /repo --redact --no-banner --verbose
