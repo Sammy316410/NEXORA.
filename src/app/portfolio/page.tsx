@@ -22,9 +22,14 @@ export default async function PortfolioPage() {
               Properties connected to your account. Organisation leaders can manage a group of hotels with one login.
             </p>
           </div>
-          <form action={signOut}>
-            <button type="submit" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface">Sign out</button>
-          </form>
+          <div className="flex items-center gap-2">
+            {platformAccess?.role === "super_admin" ? (
+              <Link href="/platform" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface">Platform control</Link>
+            ) : null}
+            <form action={signOut}>
+              <button type="submit" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface">Sign out</button>
+            </form>
+          </div>
         </header>
 
         <section className="mt-8">

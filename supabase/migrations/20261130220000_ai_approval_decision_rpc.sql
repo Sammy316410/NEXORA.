@@ -15,7 +15,7 @@ declare
   v_approval public.ai_automation_approvals%rowtype;
   v_now timestamptz := now();
 begin
-  if p_decision not in ('approved', 'rejected') or p_actor_user_id is null then
+  if p_decision is null or p_decision not in ('approved', 'rejected') or p_actor_user_id is null then
     return jsonb_build_object('ok', false, 'reason', 'Invalid approval decision.');
   end if;
 

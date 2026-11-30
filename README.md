@@ -249,3 +249,8 @@ The worker endpoint is `GET /api/cron/ai-worker`. It requires an `Authorization:
 The worker requires the migrations under `supabase/migrations/` to be applied before it can claim events or execute approved proposals. Apply and verify migrations in a non-production Supabase project first. Do not apply them to a live database until a backup and migration review are complete.
 
 The worker currently handles only `guest_request.created` events. It re-reads the request and hotel from the database, checks tenant ownership, analyses the request and creates a pending manager proposal when confidence and policy checks permit. Manager approval is required before the narrowly scoped priority executor can act. No payment, refund, guest messaging, check-in/out, room-status or staff-permission automation is enabled.
+
+
+### Platform administration
+
+The separate `/platform` control surface is restricted to active `super_admin` accounts in `platform_admins`. It provides read-only organisation/property oversight and recent audit activity. The `/platform/audit` view is available to both `super_admin` and `support` roles. Platform accounts are not self-registered; a trusted database administrator must provision them. Platform support access does not grant access to hotel operational actions.
