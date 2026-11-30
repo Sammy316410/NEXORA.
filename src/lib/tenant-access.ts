@@ -173,9 +173,11 @@ export async function requireHotelAccess(
   allowedRoles?: readonly HotelRole[],
 ): Promise<TenantAccess> {
   const access = await getHotelAccess(hotelId);
-  const organizationWideManager =
-    access && ["owner", "admin", "executive"].includes(access.organizationRole ?? "");
-  if (!access || (allowedRoles && !organizationWideManager && (!access.hotelRole || !allowedRoles.includes(access.hotelRole)))) {
+  // Organisation membership grants visibility across the portfolio, but it
+  // does not silently grant a property-specific role such as receptionist,
+  // housekeeping, or finance staff. Callers that need organisation-level
+  // authority must check requireOrganizationAccess separately.
+  if (!access || (allowedRoles && (!access.hotelRole || !allowedRoles.includes(access.hotelRole)))) {
     redirect("/login");
   }
   return access;
