@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
 import { getAccessibleHotels, getOrganizationAccess } from "@/lib/tenant-access";
 import { addHotelToOrganization } from "@/app/actions/owner-onboarding";
 
@@ -9,9 +10,16 @@ export default async function AddPropertyPage({ searchParams }: { searchParams: 
   const { error } = await searchParams;
   const hotels = await getAccessibleHotels();
   if (!hotels.length) redirect("/onboarding");
-  const organizationId = hotels[0].organization_id;
-  const access = await getOrganizationAccess(organizationId);
-  if (!access || !["owner", "admin"].includes(access.role)) redirect("/portfolio");
+  const organizationIds = [...new Set(hotels.map((hotel) => hotel.organization_id))];
+  const accesses = await Promise.all(organizationIds.map((id) => getOrganizationAccess(id)));
+  const manageableIds = accesses
+    .filter((access) => access && ["owner", "admin"].includes(access.role))
+    .map((access) => access!.organizationId);
+  if (!manageableIds.length) redirect("/portfolio");
+
+  const { data: organizations, error: organizationsError } = await db()
+    .from("organizations").select("id, name").in("id", manageableIds).order("name");
+  if (organizationsError || !organizations?.length) redirect("/portfolio");
 
   return (
     <main className="min-h-dvh bg-canvas px-5 py-10 text-ink">
@@ -22,7 +30,11 @@ export default async function AddPropertyPage({ searchParams }: { searchParams: 
         <p className="mt-3 text-sm leading-6 text-muted">The new hotel will join your existing organisation. Your current properties and their teams remain separate, and you can assign managers to each hotel.</p>
         {error ? <p role="alert" className="mt-5 rounded-xl bg-alert-bg p-3 text-sm text-alert">Please check the property details and try again.</p> : null}
         <form action={addHotelToOrganization} className="mt-7 grid gap-4 rounded-3xl border border-line bg-surface p-6 sm:grid-cols-2">
-          <input type="hidden" name="organizationId" value={organizationId} />
+          <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Add to organisation
+            <select required name="organizationId" defaultValue={organizations[0].id} className="h-12 rounded-xl border border-line bg-canvas px-3">
+              {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+            </select>
+          </label>
           <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Hotel name
             <input required maxLength={100} name="hotelName" placeholder="e.g. The Meridian Abuja" className="h-12 rounded-xl border border-line bg-canvas px-3" />
           </label>
