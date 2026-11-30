@@ -23,5 +23,10 @@ export async function selectHotel(formData: FormData): Promise<void> {
     maxAge: 60 * 60 * 24 * 30,
   });
 
+  // Finance administrators and auditors land directly in their read-focused
+  // ledger rather than the operational COMMAND workspace.
+  if (["finance_admin", "auditor"].includes(access.organizationRole ?? "")) {
+    redirect("/command/payments");
+  }
   redirect("/command");
 }
