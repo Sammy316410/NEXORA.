@@ -5,15 +5,34 @@ import { db } from "./db";
 import { supabaseServer } from "./supabase/server";
 import type { Actor, Staff } from "./types";
 
-/** The signed-in staff member (Supabase Auth session -> staff row), or null. */
+/**
+ * Resolve staff identity only when the authenticated Supabase user also has
+ * an explicit membership in the staff member's hotel. This fails closed if
+ * a staff row exists without a valid tenant membership.
+ */
 export const getStaff = cache(async (): Promise<Staff | null> => {
   const supabase = await supabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data } = await db().from("staff").select("*").eq("user_id", user.id).maybeSingle();
-  return (data as Staff | null) ?? null;
+
+  const { data: staff, error: staffError } = await db()
+    .from("staff")
+    .select("*")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (staffError || !staff) return null;
+
+  const { data: membership, error: membershipError } = await db()
+    .from("hotel_members")
+    .select("id")
+    .eq("hotel_id", staff.hotel_id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (membershipError || !membership) return null;
+  return staff as Staff;
 });
 
 export async function requireStaff(): Promise<Staff> {
