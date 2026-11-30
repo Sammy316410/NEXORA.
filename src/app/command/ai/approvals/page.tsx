@@ -47,7 +47,7 @@ export default async function AiApprovalsPage() {
   if (hotelError || !hotelRow) redirect("/portfolio");
   const hotel = hotelRow as Pick<Hotel, "id" | "name" | "timezone">;
   const proposals = (proposalRows ?? []) as Proposal[];
-  const pending = proposals.filter((proposal) => proposal.status === "pending" && new Date(proposal.expires_at).getTime() > Date.now());
+  const pending = proposals.filter((proposal) => proposal.status === "pending");
 
   return (
     <main className="min-h-dvh bg-canvas px-5 py-8 text-ink sm:px-8">
@@ -77,7 +77,7 @@ export default async function AiApprovalsPage() {
               const suggestedPriority = typeof payload.priority === "string" ? payload.priority : null;
               const currentPriority = typeof payload.current_priority === "string" ? payload.current_priority : null;
               const engine = typeof payload.engine === "string" ? payload.engine : "NEXORA AI";
-              const active = proposal.status === "pending" && new Date(proposal.expires_at).getTime() > Date.now();
+              const active = proposal.status === "pending";
 
               return (
                 <article key={proposal.id} className="rounded-2xl border border-line bg-surface p-5">
