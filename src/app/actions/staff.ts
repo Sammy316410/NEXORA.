@@ -28,12 +28,10 @@ export async function signIn(_prev: ActionResult | null, formData: FormData): Pr
     // Their explicit organisation/property memberships are the source of access.
     const hotels = await getAccessibleHotels();
     if (hotels.length) redirect(next.startsWith("/invite/accept") ? next : "/portfolio");
-    // A newly invited teammate has no tenant membership until accepting the
-    // email-bound invitation, so allow only the invitation acceptance route.
+    // Newly invited teammates may accept their email-bound invitation before
+    // receiving membership. Other authenticated users can complete owner setup.
     if (next.startsWith("/invite/accept") && !next.startsWith("//")) redirect(next);
-
-    await supabase.auth.signOut();
-    return { ok: false, error: "Your account doesn't have a NEXORA hotel or organisation membership yet. Ask your administrator." };
+    redirect("/onboarding");
   }
   await db().from("staff").update({ last_seen_at: new Date().toISOString() }).eq("id", staff.id);
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : homeFor(staff));
