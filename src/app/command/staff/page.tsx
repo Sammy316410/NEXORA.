@@ -85,7 +85,7 @@ export default async function CommandStaffPage() {
                       <p className="mt-1 text-xs text-muted">{member.job_title || member.role.replaceAll("_", " ")} · {member.department_id || "Unassigned department"}</p>
                     </div>
                   </div>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${member.on_duty ? "bg-done-bg text-done" : "bg-canvas text-muted"}`}>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${member.on_duty ? "bg-canvas text-muted" : "bg-canvas text-muted"}`}>
                     {member.on_duty ? <UserCheck className="size-3.5" aria-hidden="true" /> : null}
                     {member.on_duty ? "On duty" : "Off duty"}
                   </span>
