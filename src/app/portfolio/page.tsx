@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Building2, MapPin, ArrowRight, ShieldCheck } from "lucide-react";
+import { db } from "@/lib/db";
 import { getAccessibleHotels, getOrganizationAccess, getPlatformAccess } from "@/lib/tenant-access";
 import { selectHotel } from "@/app/actions/tenant";
 import { signOut } from "@/app/actions/staff";
@@ -9,7 +10,13 @@ export const metadata = { title: "Hotel portfolio | NEXORA" };
 export default async function PortfolioPage() {
   const [hotels, platformAccess] = await Promise.all([getAccessibleHotels(), getPlatformAccess()]);
   const organizationIds = [...new Set(hotels.map((hotel) => hotel.organization_id))];
-  const organizationAccesses = await Promise.all(organizationIds.map((id) => getOrganizationAccess(id)));
+  const [organizationAccesses, organizationRows] = await Promise.all([
+    Promise.all(organizationIds.map((id) => getOrganizationAccess(id))),
+    organizationIds.length
+      ? db().from("organizations").select("id, name").in("id", organizationIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const organizationNames = new Map((organizationRows.data ?? []).map((organization) => [organization.id, organization.name]));
   const canAddProperty = organizationAccesses.some((access) => access && ["owner", "admin"].includes(access.role));
 
   return (
@@ -62,6 +69,7 @@ export default async function PortfolioPage() {
                   </div>
                   <h3 className="mt-4 font-display text-lg font-bold">{hotel.name}</h3>
                   <p className="mt-1 text-sm text-muted">{hotel.short_name}</p>
+                  <p className="mt-1 text-xs text-muted">Organisation · {organizationNames.get(hotel.organization_id) ?? "Organisation"}</p>
                   {hotel.address ? (
                     <p className="mt-4 flex items-start gap-2 text-sm text-muted">
                       <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

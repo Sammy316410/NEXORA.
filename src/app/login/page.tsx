@@ -34,14 +34,16 @@ const DEMO_PROFILES = [
 // S1 + M1: one sign-in page for staff and managers.
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
   const { error, next } = await searchParams;
+  const platformAccess = await getPlatformAccess();
+  if (platformAccess?.role === "super_admin") redirect("/platform");
+  if (platformAccess?.role === "support") redirect("/platform/audit");
+
   const staff = await getStaff();
   if (staff) redirect(homeFor(staff));
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (user) {
-    const [hotels, platformAccess] = await Promise.all([getAccessibleHotels(), getPlatformAccess()]);
-    if (platformAccess?.role === "super_admin") redirect("/platform");
-    if (platformAccess?.role === "support") redirect("/platform/audit");
+    const hotels = await getAccessibleHotels();
     redirect(hotels.length ? "/portfolio" : "/onboarding");
   }
   const wp = workpegConfig();

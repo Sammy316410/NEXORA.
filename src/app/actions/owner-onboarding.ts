@@ -6,6 +6,17 @@ import { db } from "@/lib/db";
 import { supabaseServer } from "@/lib/supabase/server";
 import { getAccessibleHotels, getOrganizationAccess } from "@/lib/tenant-access";
 
+const allowedCurrencies = new Set(["NGN", "USD", "GBP", "EUR", "CAD", "GHS", "KES", "ZAR"]);
+
+function isValidTimezone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function slugPart(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 36) || "hotel";
@@ -39,7 +50,7 @@ export async function completeOwnerOnboarding(formData: FormData): Promise<void>
   if (hotelName.length < 2 || hotelName.length > 100 ||
       organizationName.length < 2 || organizationName.length > 100 ||
       shortName.length > 32 || address.length > 200 ||
-      !/^[A-Z]{3}$/.test(currency) || timezone.length > 64) {
+      !allowedCurrencies.has(currency) || !isValidTimezone(timezone) || timezone.length > 64) {
     redirect("/onboarding?error=details");
   }
 
@@ -82,7 +93,7 @@ export async function addHotelToOrganization(formData: FormData): Promise<void> 
 
   if (!organizationId || hotelName.length < 2 || hotelName.length > 100 ||
       shortName.length > 32 || address.length > 200 ||
-      !/^[A-Z]{3}$/.test(currency) || timezone.length > 64) {
+      !allowedCurrencies.has(currency) || !isValidTimezone(timezone) || timezone.length > 64) {
     redirect("/portfolio/add?error=details");
   }
 
