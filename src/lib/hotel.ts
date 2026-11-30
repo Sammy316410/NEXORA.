@@ -7,12 +7,26 @@ import { todayISO } from "./format";
 import type { Actor, Guest, Hotel, Reservation, Room, RoomStatus, Service, Staff } from "./types";
 
 export async function getHotel(): Promise<Hotel> {
-  const slug = process.env.NEXORA_HOTEL_SLUG?.trim() || "amber-coast";
-  const { data } = await db().from("hotels").select("*").eq("slug", slug).maybeSingle();
-  if (data) return data as Hotel;
-  const { data: first } = await db().from("hotels").select("*").order("created_at").limit(1).maybeSingle();
-  if (!first) throw new Error("No hotel found. Run `npm run db:seed` first.");
-  return first as Hotel;
+  const slug = process.env.NEXORA_HOTEL_SLUG?.trim();
+
+  // Legacy single-property surfaces must never silently fall back to the first
+  // tenant. In a multi-hotel database that could show or mutate the wrong hotel.
+  if (slug) {
+    const { data, error } = await db().from("hotels").select("*").eq("slug", slug).maybeSingle();
+    if (error) throw new Error(`Could not resolve configured hotel: ${error.message}`);
+    if (!data) throw new Error(`Configured hotel "${slug}" was not found.`);
+    return data as Hotel;
+  }
+
+  // Preserve the single-hotel demo default, but require explicit configuration
+  // as soon as more than one property exists.
+  const { data, error } = await db().from("hotels").select("*").order("created_at").limit(2);
+  if (error) throw new Error(`Could not resolve hotel: ${error.message}`);
+  if (!data?.length) throw new Error("No hotel found. Run `npm run db:seed` first.");
+  if (data.length > 1) {
+    throw new Error("Multiple hotels are configured. Set NEXORA_HOTEL_SLUG for legacy single-property surfaces or use the selected tenant context.");
+  }
+  return data[0] as Hotel;
 }
 
 export async function listServices(hotelId: string, opts: { guestVisibleOnly?: boolean } = {}): Promise<Service[]> {
