@@ -67,9 +67,9 @@ export async function requireOrganizationAccess(
 }
 
 /**
- * List only properties visible to the signed-in user. Organisation owners,
- * admins and executives see every hotel in their organisation; all other
- * users see only hotels with an explicit hotel_members record.
+ * List only properties visible to the signed-in user. Any organisation member
+ * can see properties in that organisation; each destination page separately
+ * enforces the role's permissions. Other users need an explicit hotel_members record.
  */
 export async function getAccessibleHotels(): Promise<Hotel[]> {
   const supabase = await supabaseServer();
