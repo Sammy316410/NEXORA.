@@ -118,24 +118,6 @@ export async function seedDemo(db: SupabaseClient, opts: { password: string; log
   organizationId = hotel.organization_id as string;
   log(`Hotel: ${HOTEL.name}`);
 
-  // Seeded Auth users must also receive the matching property memberships so
-  // the demo works with the new COMMAND/WORKFORCE permission model.
-  const staff = await seedStaff(db, hotelId, opts.password);
-  const staffMemberships = staff.map((member) => ({
-    organization_id: organizationId,
-    hotel_id: hotelId,
-    user_id: member.user_id,
-    role: member.role === "admin" ? "hotel_manager"
-      : member.role === "manager" ? "department_manager"
-      : member.role === "front_desk" ? "receptionist"
-      : "service_staff",
-  }));
-  await ok(
-    db.from("hotel_members").upsert(staffMemberships, { onConflict: "hotel_id,user_id" }),
-    "demo hotel memberships",
-  );
-  log(`Staff accounts and memberships: ${staff.length}`);
-
   await ok(db.from("departments").upsert(DEPARTMENTS.map((d) => ({ ...d, hotel_id: hotelId }))), "departments");
   await ok(db.from("services").upsert(SERVICES.map((s) => ({ ...s, hotel_id: hotelId }))), "services");
   log(`Services: ${SERVICES.length}`);
@@ -158,6 +140,24 @@ export async function seedDemo(db: SupabaseClient, opts: { password: string; log
 
   const rooms = await seedRooms(db, hotelId, now);
   log(`Rooms: ${rooms.size}`);
+
+  // Seeded Auth users must also receive the matching property memberships so
+  // the demo works with the new COMMAND/WORKFORCE permission model.
+  const staff = await seedStaff(db, hotelId, opts.password);
+  const staffMemberships = staff.map((member) => ({
+    organization_id: organizationId,
+    hotel_id: hotelId,
+    user_id: member.user_id,
+    role: member.role === "admin" ? "hotel_manager"
+      : member.role === "manager" ? "department_manager"
+      : member.role === "front_desk" ? "receptionist"
+      : "service_staff",
+  }));
+  await ok(
+    db.from("hotel_members").upsert(staffMemberships, { onConflict: "hotel_id,user_id" }),
+    "demo hotel memberships",
+  );
+  log(`Staff accounts and memberships: ${staff.length}`);
 
   log(`Staff accounts: ${staff.length} (password from DEMO_STAFF_PASSWORD)`);
 
