@@ -12,6 +12,11 @@ export function localDateTimeToUtc(date: string, time: string, timezone: string)
   }
 
   const targetUtc = Date.UTC(year, month - 1, day, hour, minute);
+  const normalized = new Date(targetUtc);
+  if (normalized.getUTCFullYear() !== year || normalized.getUTCMonth() !== month - 1 ||
+      normalized.getUTCDate() !== day) {
+    throw new Error("The local date is invalid.");
+  }
   let guess = targetUtc;
   const formatter = new Intl.DateTimeFormat("en-GB", {
     timeZone: timezone || "Africa/Lagos",
