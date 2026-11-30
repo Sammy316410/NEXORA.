@@ -22,7 +22,7 @@ begin
   from public.organization_members
   where organization_id = p_organization_id and user_id = p_user_id;
 
-  if v_role not in ('owner', 'admin') then
+  if v_role is null or v_role not in ('owner', 'admin') then
     raise exception 'Only organisation owners and admins can add properties';
   end if;
   if nullif(trim(p_hotel_name), '') is null or nullif(trim(p_hotel_slug), '') is null then
