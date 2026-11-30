@@ -27,7 +27,10 @@ export async function signIn(_prev: ActionResult | null, formData: FormData): Pr
     // Organisation owners and management users may not be hotel staff records.
     // Their explicit organisation/property memberships are the source of access.
     const hotels = await getAccessibleHotels();
-    if (hotels.length) redirect("/portfolio");
+    if (hotels.length) redirect(next.startsWith("/invite/accept") ? next : "/portfolio");
+    // A newly invited teammate has no tenant membership until accepting the
+    // email-bound invitation, so allow only the invitation acceptance route.
+    if (next.startsWith("/invite/accept") && !next.startsWith("//")) redirect(next);
 
     await supabase.auth.signOut();
     return { ok: false, error: "Your account doesn't have a NEXORA hotel or organisation membership yet. Ask your administrator." };
