@@ -24,6 +24,8 @@ export type AutomationDecision = "automatic" | "approval_required" | "blocked";
 export interface AutomationContext {
   /** Must be true only after the caller has verified the signed-in actor's hotel access. */
   propertyAccessVerified: boolean;
+  /** Verified tenant-owned event for a system worker; never substitutes for a human actor. */
+  systemEventVerified?: boolean;
   /** Confidence emitted by the classifier; unknown/low confidence must not drive actions. */
   confidence?: "high" | "medium" | "low";
   /** Whether a manager explicitly approved this exact proposed action. */
@@ -67,7 +69,7 @@ export function evaluateAutomationPolicy(
   action: AutomationAction,
   context: AutomationContext,
 ): AutomationPolicyResult {
-  if (!context.propertyAccessVerified) {
+  if (!context.propertyAccessVerified && !context.systemEventVerified) {
     return { decision: "blocked", reason: "Verified access to the active property is required." };
   }
 
