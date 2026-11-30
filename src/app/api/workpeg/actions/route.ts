@@ -224,7 +224,7 @@ async function run(action: string, params: Record<string, unknown>, hotel: Hotel
       });
       return {
         ok: true,
-        message: `Logged ${req.code} for Room ${room.number}: ${req.title}, routed to ${DEPARTMENT_LABEL[req.department_id]} (${PRIORITY_LABEL[req.priority]}).`,
+        message: `Logged ${req.code} for Room ${room.number}: ${req.title}, routed to ${departmentName(req.department_id)} (${PRIORITY_LABEL[req.priority]}).`,
       };
     }
     case "set_room_status": {
