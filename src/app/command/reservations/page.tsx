@@ -18,6 +18,8 @@ export default async function CommandReservationsPage() {
   if (!hotelId) redirect("/portfolio");
   const access = await getHotelAccess(hotelId);
   if (!access) redirect("/portfolio");
+  const canViewReservations = ["owner", "admin", "executive", "property_manager"].includes(access.organizationRole ?? "") || ["hotel_manager", "receptionist"].includes(access.hotelRole ?? "");
+  if (!canViewReservations) redirect("/staff");
 
   const [{ data: hotelRow, error: hotelError }, { data: rows, error: reservationError }] = await Promise.all([
     db().from("hotels").select("*").eq("id", hotelId).eq("organization_id", access.organizationId).maybeSingle(),
