@@ -84,7 +84,7 @@ select
   s.user_id,
   case s.role
     when 'admin' then 'hotel_manager'
-    when 'manager' then 'department_manager'
+    when 'manager' then 'hotel_manager'
     when 'front_desk' then 'receptionist'
     else 'service_staff'
   end

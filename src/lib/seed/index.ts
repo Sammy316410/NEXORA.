@@ -149,7 +149,7 @@ export async function seedDemo(db: SupabaseClient, opts: { password: string; log
     hotel_id: hotelId,
     user_id: member.user_id,
     role: member.role === "admin" ? "hotel_manager"
-      : member.role === "manager" ? "department_manager"
+      : member.role === "manager" ? "hotel_manager"
       : member.role === "front_desk" ? "receptionist"
       : "service_staff",
   }));

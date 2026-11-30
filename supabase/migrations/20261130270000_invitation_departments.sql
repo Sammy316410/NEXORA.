@@ -170,7 +170,7 @@ begin
     on conflict (organization_id, user_id) do nothing;
   elsif v_invitation.scope = 'hotel' then
     v_legacy_role := case
-      when v_invitation.role in ('hotel_manager', 'department_manager') then 'manager'
+      when v_invitation.role = 'hotel_manager' then 'manager'
       when v_invitation.role = 'receptionist' then 'front_desk'
       else 'staff'
     end;
