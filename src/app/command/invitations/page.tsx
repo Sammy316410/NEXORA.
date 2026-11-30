@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getHotelAccess } from "@/lib/tenant-access";
-import { createTenantInvitation, acceptTenantInvitation } from "@/app/actions/invitations";
+import { createTenantInvitation } from "@/app/actions/invitations";
 
 export const metadata = { title: "Team access | NEXORA" };
 
@@ -26,7 +26,7 @@ const hotelRoles = [
 export default async function InvitationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ link?: string; accept?: string; error?: string }>;
+  searchParams: Promise<{ link?: string; error?: string }>;
 }) {
   const params = await searchParams;
   const cookieStore = await cookies();
@@ -59,17 +59,6 @@ export default async function InvitationsPage({
             <p className="mt-2 text-sm text-muted">Copy this link and send it privately to the invited person. It can be used once, by the matching email account, before it expires.</p>
             <Link href={inviteLink} className="mt-3 block break-all rounded-xl bg-canvas p-3 text-sm underline">Open invitation</Link>
             <p className="mt-2 text-xs text-muted">Keep this link private. Anyone who receives it can attempt to accept it, but only the invited email account can complete acceptance.</p>
-          </section>
-        ) : null}
-
-        {params.accept ? (
-          <section className="mt-6 rounded-2xl border border-line bg-surface p-5">
-            <h2 className="font-display text-lg font-bold">Accept your invitation</h2>
-            <p className="mt-2 text-sm text-muted">Sign in using the exact email address the invitation was sent to, then accept access.</p>
-            <form action={acceptTenantInvitation} className="mt-4">
-              <input type="hidden" name="token" value={params.accept} />
-              <button className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white" type="submit">Accept invitation</button>
-            </form>
           </section>
         ) : null}
 
