@@ -31,7 +31,7 @@ begin
   if p_scope = 'organization' then
     if p_hotel_id is not null
       or p_role not in ('admin', 'executive', 'finance_admin', 'auditor', 'property_manager')
-      or v_org_role not in ('owner', 'admin') then
+      or v_org_role is null or v_org_role not in ('owner', 'admin') then
       raise exception 'You are not authorised to create this organisation invitation';
     end if;
   elsif p_scope = 'hotel' then
@@ -52,7 +52,7 @@ begin
     from public.hotel_members
     where hotel_id = p_hotel_id and user_id = p_invited_by;
 
-    if v_org_role not in ('owner', 'admin')
+    if (v_org_role is null or v_org_role not in ('owner', 'admin'))
       and v_hotel_role is distinct from 'hotel_manager' then
       raise exception 'You are not authorised to invite hotel staff';
     end if;
