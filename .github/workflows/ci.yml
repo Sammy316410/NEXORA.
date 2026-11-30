@@ -24,16 +24,19 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: 3.3.0
       - name: Start local Supabase
         run: supabase start -x studio,edge-runtime,logflare,vector,analytics
       - name: Apply every migration to a clean database
         run: supabase db reset
       - name: Stop local Supabase
         if: always()
-        run: supabase stop --no-backup
+        run: |
+          if command -v supabase >/dev/null 2>&1; then
+            supabase stop --no-backup
+          fi
 
   web:
     name: Typecheck, lint, unit tests
