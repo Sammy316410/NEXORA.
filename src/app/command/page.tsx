@@ -38,6 +38,8 @@ export default async function CommandPage() {
   // The active-property cookie is only a selector, never proof of access.
   const access = await getHotelAccess(hotelId);
   if (!access) redirect("/portfolio");
+  const canUseCommand = ["owner", "admin", "executive", "property_manager"].includes(access.organizationRole ?? "") || access.hotelRole === "hotel_manager";
+  if (!canUseCommand) redirect("/staff");
 
   const { data, error: hotelError } = await db()
     .from("hotels")
@@ -51,7 +53,7 @@ export default async function CommandPage() {
   const now = Date.now();
   const today = todayISO(hotel.timezone, now);
   const since = new Date(dayStart(hotel.timezone, 0, now)).toISOString();
-  const canViewFinance = ["owner", "admin", "executive", "finance_admin"].includes(access.organizationRole ?? "") ||
+  const canViewFinance = ["owner", "admin", "executive", "finance_admin", "auditor"].includes(access.organizationRole ?? "") ||
     access.hotelRole === "finance_staff";
 
   const [roomsResult, staysResult, requestsResult, todayRequestsResult, staffResult, paymentsResult] = await Promise.all([
