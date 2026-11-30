@@ -4,9 +4,8 @@ import { useMemo, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, BedDouble, Bell, Building2,
   CalendarDays, Check, CheckCircle2, ChevronRight, CircleDollarSign,
-  ClipboardCheck, Clock3, CreditCard, Headphones, Hotel, LayoutDashboard,
-  Menu, MessageSquare, MoreHorizontal, Plus, Search, ShieldCheck,
-  Sparkles, Users, WandSparkles, X,
+  ClipboardCheck, Headphones, Hotel, LayoutDashboard, Menu, MessageSquare,
+  MoreHorizontal, Plus, ShieldCheck, Sparkles, Users, WandSparkles,
 } from "lucide-react";
 
 type View = "overview" | "rooms" | "reservations" | "workforce" | "guest" | "ai";
@@ -111,7 +110,7 @@ function Metric({ label, value, detail, icon: Icon, trend }: { label: string; va
   return <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_10px_rgba(16,39,71,.03)]"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-slate-500">{label}</span><span className="flex size-8 items-center justify-center rounded-xl bg-slate-50 text-[#37699e]"><Icon size={16} /></span></div><div className="mt-3 flex items-end justify-between"><strong className="text-2xl font-extrabold tracking-tight">{value}</strong>{trend && <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-600"><ArrowUpRight size={12} />{trend}</span>}</div><p className="mt-1 text-[11px] text-slate-400">{detail}</p></article>;
 }
 
-function SectionTitle({ title, note }: { title: string; note: string }) { return <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-sm font-extrabold">{title}</h2><p className="mt-1 text-xs text-slate-500">{note}</p></div><button className="text-xs font-bold text-[#37699e]">View all <ChevronRight size={13} className="inline" /></button></div>; }
+function SectionTitle({ title, note }: { title: string; note: string }) { return <div className="mb-4"><h2 className="text-sm font-extrabold">{title}</h2><p className="mt-1 text-xs text-slate-500">{note}</p></div>; }
 
 function Overview({ requests, openCount, assign, complete, setView }: { requests: typeof initialRequests; openCount: number; assign: (id: string) => void; complete: (id: string) => void; setView: (view: View) => void }) {
   return <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Room occupancy" value="79%" detail="38 of 48 rooms occupied" icon={BedDouble} trend="4.2%" /><Metric label="Guests in-house" value="64" detail="7 arrivals · 5 departures today" icon={Users} /><Metric label="Open guest requests" value={String(openCount)} detail="2 urgent · 4 awaiting assignment" icon={MessageSquare} /><Metric label="Today's collections" value={money.format(2845000)} detail="Sandbox ledger · illustrative" icon={CircleDollarSign} trend="8.1%" /></div>
