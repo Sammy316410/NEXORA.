@@ -8,8 +8,9 @@ export const metadata = { title: "Hotel portfolio | NEXORA" };
 
 export default async function PortfolioPage() {
   const [hotels, platformAccess] = await Promise.all([getAccessibleHotels(), getPlatformAccess()]);
-  const organizationAccess = hotels[0] ? await getOrganizationAccess(hotels[0].organization_id) : null;
-  const canAddProperty = Boolean(organizationAccess && ["owner", "admin"].includes(organizationAccess.role));
+  const organizationIds = [...new Set(hotels.map((hotel) => hotel.organization_id))];
+  const organizationAccesses = await Promise.all(organizationIds.map((id) => getOrganizationAccess(id)));
+  const canAddProperty = organizationAccesses.some((access) => access && ["owner", "admin"].includes(access.role));
 
   return (
     <main className="min-h-dvh bg-canvas px-5 py-8 text-ink sm:px-8">
