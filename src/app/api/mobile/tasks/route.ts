@@ -1,6 +1,6 @@
 import { listRequests } from "@/lib/requests";
 import { dayStart } from "@/lib/stats";
-import { getHotel } from "@/lib/hotel";
+import { db } from "@/lib/db";
 import { mobile, requireMobileStaff } from "@/lib/mobile-auth";
 import { mobileTask, sortTasks } from "@/lib/mobile-view";
 
@@ -9,7 +9,8 @@ import { mobileTask, sortTasks } from "@/lib/mobile-view";
 export async function GET(req: Request) {
   return mobile(async () => {
     const staff = await requireMobileStaff(req);
-    const hotel = await getHotel();
+    const { data: hotel, error: hotelError } = await db().from("hotels").select("timezone").eq("id", staff.hotel_id).maybeSingle();
+    if (hotelError || !hotel) throw new Error("Your hotel workspace could not be loaded.");
     const now = Date.now();
     const [mine, poolRows] = await Promise.all([
       listRequests({ hotelId: staff.hotel_id, assigneeId: staff.id, limit: 200 }),
