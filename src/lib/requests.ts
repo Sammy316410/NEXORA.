@@ -9,7 +9,7 @@ import { pushGuestRequestToPeg } from "./workpeg-permissions";
 import { syncReservationBalance } from "./payments/folio";
 import { enqueueGuestRequestCreated } from "./ai/events";
 import { firstName, fmtAgo, fmtMinor, fmtTime, DEFAULT_TZ } from "./format";
-import { DEPARTMENT_LABEL, PRIORITY_LABEL } from "./labels";
+import { departmentName, PRIORITY_LABEL } from "./labels";
 import { dueTargetMinutes, OPEN_STATUSES } from "./sla";
 import type {
   Actor,
@@ -193,7 +193,7 @@ function assertAssignee(req: RequestView, actor: Actor) {
 }
 
 function deptName(id: string | null | undefined) {
-  return (id && DEPARTMENT_LABEL[id]) || "the team";
+  return id ? departmentName(id) : "the team";
 }
 
 // ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@ import { getGuest } from "@/lib/guest-session";
 import { getStaff } from "@/lib/auth";
 import { getHotel, listServices } from "@/lib/hotel";
 import { classifyRequest } from "@/lib/ai";
-import { DEPARTMENT_LABEL } from "@/lib/labels";
+import { departmentName } from "@/lib/labels";
 
 // Live "Looks like: Maintenance" suggestions for G7 and the front desk's log form.
 // Signed-in guests and staff only, with a small per-session rate limit.
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
         ...item,
         serviceName: s.name,
         icon: s.icon,
-        department: DEPARTMENT_LABEL[s.department_id] ?? s.department_id,
+        department: departmentName(s.department_id),
         hasQuantity: s.has_quantity,
         maxQuantity: s.max_quantity,
         guestVisible: s.guest_visible,

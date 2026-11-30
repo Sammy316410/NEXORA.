@@ -4,7 +4,7 @@ import { getHotel, listStaff } from "@/lib/hotel";
 import { listRequests } from "@/lib/requests";
 import { dayStart } from "@/lib/stats";
 import { average, clocks, OPEN_STATUSES } from "@/lib/sla";
-import { DEPARTMENT_LABEL, ROLE_LABEL } from "@/lib/labels";
+import { departmentName, ROLE_LABEL } from "@/lib/labels";
 import { fmtDuration } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Avatar, Card, PageTitle } from "@/components/ui";
@@ -66,7 +66,7 @@ export default async function StaffPage() {
                     </span>
                   </span>
                 </td>
-                <td className="px-4 py-2.5">{DEPARTMENT_LABEL[s.department_id ?? ""] ?? "Management"}</td>
+                <td className="px-4 py-2.5">{s.department_id ? departmentName(s.department_id) : "Management"}</td>
                 <td className="px-4 py-2.5">{s.job_title ?? ROLE_LABEL[s.role]}</td>
                 <td className="px-4 py-2.5">
                   <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", s.on_duty ? "bg-done-bg text-done" : "bg-neutral-bg text-neutral")}>

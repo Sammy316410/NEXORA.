@@ -3,7 +3,7 @@
 import { db } from "./db";
 import { listRequests } from "./requests";
 import { average, clocks, dueState, waitingMinutes, OPEN_STATUSES } from "./sla";
-import { DEPARTMENT_LABEL, PRIORITY_RANK } from "./labels";
+import { departmentName, PRIORITY_RANK } from "./labels";
 import { todayISO } from "./format";
 import type { Hotel, RequestStatus, RequestView, Staff } from "./types";
 
@@ -124,7 +124,7 @@ export async function getOverview(hotel: Hotel, staff: Staff[]): Promise<Overvie
     staffTotal: staff.length,
     workload: departments.map((d) => ({
       departmentId: d,
-      name: DEPARTMENT_LABEL[d],
+      name: departmentName(d),
       pending: openRequests.filter((r) => r.department_id === d && r.status === "pending").length,
       assigned: openRequests.filter((r) => r.department_id === d && r.status === "assigned").length,
       inProgress: openRequests.filter((r) => r.department_id === d && r.status === "in_progress").length,
@@ -181,7 +181,7 @@ export async function getInsights(hotel: Hotel): Promise<Insights> {
     const list = done.filter((r) => r.department_id === d);
     return {
       departmentId: d,
-      name: DEPARTMENT_LABEL[d],
+      name: departmentName(d),
       count: rows.filter((r) => r.department_id === d).length,
       avgResponse: average(list.map((r) => clocks(r).response)),
       avgResolution: average(list.map((r) => clocks(r).resolution)),

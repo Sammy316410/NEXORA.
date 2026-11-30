@@ -128,5 +128,6 @@ export const REQUEST_PAYMENT_LABEL: Record<string, string> = {
 
 export function departmentName(id: string | null | undefined): string {
   if (!id) return "No department";
-  return DEPARTMENT_LABEL[id] ?? id;
+  const key = DEPARTMENT_LABEL[id] ? id : id.slice(id.lastIndexOf("-") + 1);
+  return DEPARTMENT_LABEL[key] ?? id;
 }

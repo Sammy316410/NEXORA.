@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireManager } from "@/lib/auth";
 import { getHotel, listServices } from "@/lib/hotel";
-import { DEPARTMENT_LABEL } from "@/lib/labels";
+import { departmentName } from "@/lib/labels";
 import { Card, PageTitle } from "@/components/ui";
 import { ServiceIcon } from "@/components/icons";
 import { PriorityBadge } from "@/components/status";
@@ -39,7 +39,7 @@ export default async function ServicesPage() {
                     <ServiceIcon icon={s.icon} className="size-4 text-muted" /> {s.name}
                   </span>
                 </td>
-                <td className="px-4 py-2.5">{DEPARTMENT_LABEL[s.department_id]}</td>
+                <td className="px-4 py-2.5">{departmentName(s.department_id)}</td>
                 <td className="px-4 py-2.5">
                   <PriorityBadge priority={s.default_priority} />
                 </td>

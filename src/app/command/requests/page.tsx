@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { getHotelAccess } from "@/lib/tenant-access";
 import { listRequests } from "@/lib/requests";
 import { OPEN_STATUSES } from "@/lib/sla";
-import { DEPARTMENT_LABEL, PRIORITY_RANK } from "@/lib/labels";
+import { departmentName, PRIORITY_RANK } from "@/lib/labels";
 import { ActionButton } from "@/components/client/action-button";
 import { commandAssignRequestAction, commandCompleteRequestAction, commandPriorityAction } from "@/app/actions/command-requests";
 import type { Hotel, Priority } from "@/lib/types";
@@ -98,7 +98,7 @@ export default async function CommandRequestsPage() {
                       {request.ai_suggested ? <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 text-xs font-semibold text-muted"><Sparkles className="size-3" /> AI sorted · {request.ai_engine === "claude" ? "Claude" : "Rules"} · {request.ai_confidence ?? "unknown"} confidence</span> : null}
                     </div>
                     <h2 className="mt-2 text-base font-bold">{request.title}</h2>
-                    <p className="mt-1 text-sm text-muted">{request.guest?.first_name ?? "Guest"} · {DEPARTMENT_LABEL[request.department_id] ?? request.department_id} · {new Date(request.created_at).toLocaleString("en", { timeZone: hotel.timezone, dateStyle: "medium", timeStyle: "short" })}</p>
+                    <p className="mt-1 text-sm text-muted">{request.guest?.first_name ?? "Guest"} · {departmentName(request.department_id)} · {new Date(request.created_at).toLocaleString("en", { timeZone: hotel.timezone, dateStyle: "medium", timeStyle: "short" })}</p>
                     {request.note ? <p className="mt-3 rounded-xl bg-canvas p-3 text-sm text-muted">{request.note}</p> : null}
                     {request.assignee ? <p className="mt-3 inline-flex items-center gap-2 text-xs text-muted"><UserRound className="size-3.5" /> Assigned to {request.assignee.full_name}</p> : <p className="mt-3 text-xs font-semibold text-muted">Unassigned</p>}
                   </div>
