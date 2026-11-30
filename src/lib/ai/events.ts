@@ -1,6 +1,8 @@
 import "server-only";
 
+import { after } from "next/server";
 import { db } from "@/lib/db";
+import { runAiAutomationWorker } from "./worker";
 
 export interface GuestRequestCreatedEvent {
   requestId: string;
@@ -49,7 +51,22 @@ export async function enqueueGuestRequestCreated(input: GuestRequestCreatedEvent
       { onConflict: "hotel_id,idempotency_key", ignoreDuplicates: true },
     );
 
-    if (error) console.error("[ai-events] could not enqueue guest request", error.message);
+    if (error) {
+      console.error("[ai-events] could not enqueue guest request", error.message);
+      return;
+    }
+
+    // Process promptly after the guest response; the daily cron is a recovery sweep.
+    const runWorker = () =>
+      runAiAutomationWorker(10).catch((workerError) =>
+        console.error("[ai-events] background worker run failed", workerError),
+      );
+    try {
+      after(runWorker);
+    } catch {
+      // Outside a Next request context (for example, a local script), run best-effort.
+      void runWorker();
+    }
   } catch (error) {
     console.error("[ai-events] enqueue failed; request remains saved", error);
   }
