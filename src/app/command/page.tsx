@@ -50,6 +50,8 @@ export default async function CommandPage() {
   if (hotelError || !data) redirect("/portfolio");
   const hotel = data as Hotel;
 
+  // Server-rendered snapshot timestamp; stable for this request.
+  // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
   const today = todayISO(hotel.timezone, now);
   const since = new Date(dayStart(hotel.timezone, 0, now)).toISOString();
@@ -219,7 +221,7 @@ export default async function CommandPage() {
         </section>
 
         <p className="mt-6 text-xs text-muted">
-          Operational snapshot for {hotel.name}. Figures are read from this property's records and are not shared across other hotels in your organisation.
+          Operational snapshot for {hotel.name}. Figures are read from this property&apos;s records and are not shared across other hotels in your organisation.
         </p>
       </div>
     </main>
