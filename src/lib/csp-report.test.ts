@@ -53,7 +53,7 @@ test("at most five lines per payload, and long values are clipped", () => {
   const one = { type: "csp-violation", body: { effectiveDirective: "img-src" + "x".repeat(500), blockedURL: "inline", documentURL: "https://n.example/" + "p".repeat(500) + "/z" } };
   const lines = summarizeCspReport(JSON.stringify(Array.from({ length: 12 }, () => one)));
   assert.equal(lines.length, 5);
-  assert.ok(lines.every((l) => l.length < 150), lines[0].length);
+  assert.ok(lines.every((l) => l.length < 150), `first line is ${lines[0].length} characters`);
 });
 
 test("newlines in a report cannot forge extra log lines", () => {

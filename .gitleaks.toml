@@ -1,0 +1,26 @@
+# Gitleaks configuration (used by the secret-scan job in .github/workflows/ci.yml).
+#
+# Gitleaks v8.18.4 finds this file automatically in the scanned directory. It keeps every
+# default rule and adds ONE narrow exception.
+title = "NEXORA gitleaks config"
+
+[extend]
+useDefault = true
+
+# The one allowed value: the dummy bridge secret in workpeg/function/tests/test_main.py.
+#
+# It is not a credential. It is a made-up string the unit tests hand to a local stub server
+# (tests/stub_bridge.py) that never leaves the machine, and it is long only because the
+# function refuses bridge secrets under 32 characters. The real secret is set as the
+# NEXORA_BRIDGE_SECRET environment variable and is never written to the repository.
+#
+# The exception is this exact string (bounded, so a longer value that merely starts with it is
+# not covered), not the file and not the rule: the same file with any
+# other secret-looking value, or this rule anywhere else, is still reported. If the fixture
+# is ever changed, change this line with it. It also covers git history, where commit
+# 8d3edc7 first added the string.
+[allowlist]
+description = "Dummy bridge secret used only by the Workpeg function unit tests"
+regexes = [
+  '''(^|[^A-Za-z0-9_-])nexora-test-secret-0123456789abcdef-0123456789([^A-Za-z0-9_-]|$)''',
+]

@@ -19,27 +19,31 @@ const KEYS = [
   "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
 ] as const;
 
-async function withEnv<T>(env: Partial<Record<(typeof KEYS)[number], string>>, fn: () => Promise<T>): Promise<T> {
-  const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
-  for (const k of KEYS) delete process.env[k];
-  Object.assign(process.env, {
+// Next's types declare NODE_ENV read-only on process.env, so a plain `process.env[k] = ...` does not
+// compile. This is the same object, typed as a plain string map, so every key can be set and restored.
+const env: Record<string, string | undefined> = process.env;
+
+async function withEnv<T>(overrides: Partial<Record<(typeof KEYS)[number], string>>, fn: () => Promise<T>): Promise<T> {
+  const saved = Object.fromEntries(KEYS.map((k) => [k, env[k]]));
+  for (const k of KEYS) delete env[k];
+  Object.assign(env, {
     NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:1", // never contacted: every case below refuses first
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
-    ...env,
+    ...overrides,
   });
   try {
     return await fn();
   } finally {
     for (const k of KEYS) {
-      if (saved[k] === undefined) delete process.env[k];
-      else process.env[k] = saved[k];
+      if (saved[k] === undefined) delete env[k];
+      else env[k] = saved[k];
     }
   }
 }
 
-async function demoLogin(env: Parameters<typeof withEnv>[0]) {
+async function demoLogin(overrides: Parameters<typeof withEnv>[0]) {
   const { POST } = await import("./route");
-  return withEnv(env, async () => {
+  return withEnv(overrides, async () => {
     const res = await POST(new Request("http://x/api/mobile/login", { method: "POST", body: JSON.stringify({ demo: "amaka" }) }));
     return { status: res.status, body: (await res.json()) as { error?: string } };
   });
