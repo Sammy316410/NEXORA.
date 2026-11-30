@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { supabaseServer } from "@/lib/supabase/server";
-import { getAccessibleHotels, getOrganizationAccess, writeAuditEvent } from "@/lib/tenant-access";
+import { getAccessibleHotels, getOrganizationAccess } from "@/lib/tenant-access";
 
 function slugPart(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
@@ -68,16 +68,6 @@ export async function completeOwnerOnboarding(formData: FormData): Promise<void>
     throw new Error("We couldn't create your hotel workspace. Please try again.");
   }
 
-  await writeAuditEvent({
-    organizationId: data[0].organization_id,
-    hotelId: data[0].hotel_id,
-    actorUserId: user.id,
-    actorType: "user",
-    action: "organization.owner_onboarded",
-    resourceType: "hotel",
-    resourceId: data[0].hotel_id,
-    metadata: { hotelName, organizationName },
-  });
   redirect("/portfolio");
 }
 
@@ -115,15 +105,5 @@ export async function addHotelToOrganization(formData: FormData): Promise<void> 
   });
   if (error || !hotelId) throw new Error("We couldn't add this property. Please try again.");
 
-  await writeAuditEvent({
-    organizationId,
-    hotelId,
-    actorUserId: user.id,
-    actorType: "user",
-    action: "organization.hotel_added",
-    resourceType: "hotel",
-    resourceId: hotelId,
-    metadata: { hotelName },
-  });
   redirect("/portfolio");
 }
