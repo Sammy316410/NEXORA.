@@ -21,6 +21,8 @@ export default async function CommandRoomsPage() {
   if (!hotelId) redirect("/portfolio");
   const access = await getHotelAccess(hotelId);
   if (!access) redirect("/portfolio");
+  const canViewRooms = ["owner", "admin", "executive", "property_manager"].includes(access.organizationRole ?? "") || access.hotelRole === "hotel_manager";
+  if (!canViewRooms) redirect("/staff");
 
   const [{ data: hotelRow, error: hotelError }, { data: roomRows, error: roomError }] = await Promise.all([
     db().from("hotels").select("*").eq("id", hotelId).eq("organization_id", access.organizationId).maybeSingle(),
