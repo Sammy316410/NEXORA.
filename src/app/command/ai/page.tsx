@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ShieldCheck, Sparkles, LockKeyhole, ClipboardCheck, BrainCircuit } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Sparkles, LockKeyhole, ClipboardCheck, BrainCircuit, ClipboardList } from "lucide-react";
 import { db } from "@/lib/db";
 import { getHotelAccess } from "@/lib/tenant-access";
 import { getOverview, getInsights } from "@/lib/stats";
@@ -92,6 +92,19 @@ export default async function CommandAIPage() {
                 <p className="mt-2 text-sm leading-6 text-muted">{item.detail}</p>
               </article>
             ))}
+          </div>
+        </section>
+
+        <section className="mt-8 rounded-2xl border border-line bg-surface p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <ClipboardList className="size-5 text-muted" aria-hidden="true" />
+              <div>
+                <h2 className="font-display text-lg font-bold">Manager approval inbox</h2>
+                <p className="mt-1 text-sm text-muted">Review and record decisions on AI-proposed operational changes.</p>
+              </div>
+            </div>
+            <Link href="/command/ai/approvals" className="rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Open approvals</Link>
           </div>
         </section>
 
