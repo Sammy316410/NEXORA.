@@ -246,13 +246,23 @@ export async function checkOut(reservationId: string, actor: Actor): Promise<Res
   const res = await getReservation(reservationId);
   if (!res) throw new EngineError("Reservation not found.", "not_found");
   if (res.status !== "checked_in") throw new EngineError("Only an in-house guest can be checked out.", "conflict");
+  const { data: cleaningService, error: serviceError } = await db()
+    .from("services")
+    .select("id")
+    .eq("hotel_id", res.hotel_id)
+    .eq("name", "Room cleaning")
+    .eq("active", true)
+    .maybeSingle();
+  if (serviceError || !cleaningService) {
+    throw new EngineError("This hotel's Room cleaning service is not configured. Ask a manager to review the service catalogue.", "invalid");
+  }
   const now = new Date().toISOString();
   await db().from("reservations").update({ status: "checked_out", access_revoked_at: now }).eq("id", res.id);
   await db().from("rooms").update({ status: "cleaning", status_note: "Checkout clean", updated_at: now }).eq("id", res.room_id);
   await createRequest({
     hotelId: res.hotel_id,
     roomId: res.room_id,
-    serviceId: "room-cleaning",
+    serviceId: cleaningService.id,
     note: "Checkout clean: prepare the room for the next guest",
     source: "system",
     actor: { type: "system", name: `NEXORA (checkout by ${actor.name})` },

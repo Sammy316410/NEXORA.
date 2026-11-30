@@ -26,12 +26,23 @@ export async function classifyRequest(text: string, services: Service[], hotelNa
       }
     }
   }
-  const valid = new Set(guestVisible.map((s) => s.id));
-  const items = classifyWithRules(text).filter((i) => valid.has(i.serviceId));
+  const items = classifyWithRules(text).flatMap((suggestion) => {
+    // New properties use hotel-prefixed catalogue IDs because the legacy
+    // departments/services tables have globally unique text primary keys.
+    const service = guestVisible.find((candidate) =>
+      candidate.id === suggestion.serviceId || candidate.id.endsWith(`-${suggestion.serviceId}`),
+    );
+    return service ? [{ ...suggestion, serviceId: service.id }] : [];
+  });
+  const fallbackService = guestVisible.find((candidate) =>
+    candidate.id === "general-help" || candidate.id.endsWith("-general-help"),
+  );
   return {
     engine: "rules",
     items: items.length
       ? items
-      : [{ serviceId: "general-help", quantity: 1, priority: null, confidence: "low", note: text.slice(0, 300) }],
+      : fallbackService
+        ? [{ serviceId: fallbackService.id, quantity: 1, priority: null, confidence: "low", note: text.slice(0, 300) }]
+        : [],
   };
 }
