@@ -22,6 +22,49 @@ export type HotelRole =
   | "service_staff"
   | "finance_staff";
 
+
+export type OrganizationAccess = {
+  userId: string;
+  organizationId: string;
+  role: OrganizationRole;
+};
+
+/** Resolve organisation-level access without granting access from hotel membership alone. */
+export async function getOrganizationAccess(
+  organizationId: string,
+): Promise<OrganizationAccess | null> {
+  if (!organizationId) return null;
+
+  const supabase = await supabaseServer();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) return null;
+
+  const { data, error } = await db()
+    .from("organization_members")
+    .select("organization_id, user_id, role")
+    .eq("organization_id", organizationId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return {
+    userId: user.id,
+    organizationId: data.organization_id,
+    role: data.role as OrganizationRole,
+  };
+}
+
+export async function requireOrganizationAccess(
+  organizationId: string,
+  allowedRoles?: readonly OrganizationRole[],
+): Promise<OrganizationAccess> {
+  const access = await getOrganizationAccess(organizationId);
+  if (!access || (allowedRoles && !allowedRoles.includes(access.role))) {
+    redirect("/login");
+  }
+  return access;
+}
+
 export type PlatformRole = "super_admin" | "support";
 
 export type TenantAccess = {
