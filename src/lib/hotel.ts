@@ -1,16 +1,42 @@
 // Hotel-level operations: rooms, reservations, guest access, staff.
 import { randomBytes, randomInt } from "node:crypto";
+import { cookies } from "next/headers";
 import { db, exactIlike, sameText } from "./db";
 import { ping, topics } from "./realtime";
 import { createRequest, EngineError } from "./requests";
 import { todayISO } from "./format";
 import type { Actor, Guest, Hotel, Reservation, Room, RoomStatus, Service, Staff } from "./types";
+import { getAccessibleHotels, getHotelAccess } from "./tenant-access";
+import { supabaseServer } from "./supabase/server";
 
 export async function getHotel(): Promise<Hotel> {
-  const slug = process.env.NEXORA_HOTEL_SLUG?.trim();
+  const supabase = await supabaseServer();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
 
-  // Legacy single-property surfaces must never silently fall back to the first
-  // tenant. In a multi-hotel database that could show or mutate the wrong hotel.
+  // Authenticated users resolve only through their verified tenant memberships.
+  // A selected property cookie is a preference, never an authority by itself.
+  if (!authError && user) {
+    const cookieStore = await cookies();
+    const selectedHotelId = cookieStore.get("nexora_active_hotel")?.value;
+    if (selectedHotelId) {
+      const access = await getHotelAccess(selectedHotelId);
+      if (access) {
+        const { data, error } = await db().from("hotels").select("*").eq("id", selectedHotelId).maybeSingle();
+        if (error) throw new Error(`Could not load the selected hotel: ${error.message}`);
+        if (data) return data as Hotel;
+      }
+    }
+
+    const accessibleHotels = await getAccessibleHotels();
+    if (accessibleHotels.length === 1) return accessibleHotels[0];
+    if (accessibleHotels.length > 1) {
+      throw new Error("Choose a property from your NEXORA portfolio before opening this page.");
+    }
+    throw new Error("Your account has no active hotel membership.");
+  }
+
+  // Unauthenticated public/demo surfaces may use an explicit demo hotel slug.
+  const slug = process.env.NEXORA_HOTEL_SLUG?.trim();
   if (slug) {
     const { data, error } = await db().from("hotels").select("*").eq("slug", slug).maybeSingle();
     if (error) throw new Error(`Could not resolve configured hotel: ${error.message}`);
@@ -18,13 +44,12 @@ export async function getHotel(): Promise<Hotel> {
     return data as Hotel;
   }
 
-  // Preserve the single-hotel demo default, but require explicit configuration
-  // as soon as more than one property exists.
+  // Preserve a single-hotel demo, but never guess between multiple tenants.
   const { data, error } = await db().from("hotels").select("*").order("created_at").limit(2);
   if (error) throw new Error(`Could not resolve hotel: ${error.message}`);
   if (!data?.length) throw new Error("No hotel found. Run `npm run db:seed` first.");
   if (data.length > 1) {
-    throw new Error("Multiple hotels are configured. Set NEXORA_HOTEL_SLUG for legacy single-property surfaces or use the selected tenant context.");
+    throw new Error("Multiple hotels are configured. Set NEXORA_HOTEL_SLUG for public demo surfaces or use an authenticated tenant context.");
   }
   return data[0] as Hotel;
 }
