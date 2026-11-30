@@ -25,7 +25,7 @@ export async function selectHotel(formData: FormData): Promise<void> {
 
   // Finance administrators and auditors land directly in their read-focused
   // ledger rather than the operational COMMAND workspace.
-  if (["finance_admin", "auditor"].includes(access.organizationRole ?? "")) {
+  if (["finance_admin", "auditor"].includes(access.organizationRole ?? "") || access.hotelRole === "finance_staff") {
     redirect("/command/payments");
   }
   redirect("/command");
