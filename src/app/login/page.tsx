@@ -78,7 +78,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <NexoraLogo />
           </div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight">Sign in to NEXORA</h1>
-          <p className="mt-1 text-sm text-muted">One secure account for your organisation, properties and hotel team.
+          <p className="mt-1 text-sm text-muted">One secure account for your organisation, properties and hotel team.</p>
 
           {error && ERRORS[error] ? (
             <p role="alert" className="mt-5 rounded-xl bg-alert-bg px-3.5 py-2.5 text-sm text-alert">
