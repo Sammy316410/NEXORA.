@@ -5,6 +5,7 @@ import { ArrowLeft, BedDouble, Building2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { getHotelAccess } from "@/lib/tenant-access";
 import type { Hotel, Room } from "@/lib/types";
+import { commandRoomStatusAction } from "@/app/actions/command-rooms";
 
 export const metadata = { title: "Rooms | NEXORA COMMAND" };
 
@@ -83,6 +84,19 @@ export default async function CommandRoomsPage() {
                 <h2 className="mt-4 font-display text-xl font-bold">Room {room.number}</h2>
                 <p className="mt-1 text-sm text-muted">{room.room_type} · Floor {room.floor}</p>
                 {room.status_note ? <p className="mt-3 text-xs text-muted">{room.status_note}</p> : null}
+                {(["owner", "admin", "executive", "property_manager"].includes(access.organizationRole ?? "") || access.hotelRole === "hotel_manager") ? (
+                  <form action={commandRoomStatusAction.bind(null, room.id)} className="mt-4 grid gap-2 border-t border-line pt-3">
+                    <label className="text-xs font-semibold text-muted" htmlFor={`room-status-${room.id}`}>Update room status</label>
+                    <select id={`room-status-${room.id}`} name="status" defaultValue={room.status === "occupied" ? "cleaning" : room.status} className="h-10 rounded-lg border border-line bg-canvas px-2 text-xs">
+                      {room.status === "occupied" ? <option value="occupied" disabled>Occupied — checkout controls this</option> : null}
+                      <option value="available">Available</option>
+                      <option value="cleaning">Cleaning</option>
+                      <option value="maintenance">Maintenance</option>
+                    </select>
+                    <input name="note" placeholder="Reason (required for maintenance)" className="h-10 rounded-lg border border-line bg-canvas px-2 text-xs" />
+                    <button type="submit" className="rounded-full bg-ink px-3 py-2 text-xs font-semibold text-white">Save status</button>
+                  </form>
+                ) : null}
                 <p className="mt-4 border-t border-line pt-3 text-xs text-muted">Updated {new Date(room.updated_at).toLocaleString("en", { timeZone: hotel.timezone, dateStyle: "medium", timeStyle: "short" })}</p>
               </article>
             ))}
