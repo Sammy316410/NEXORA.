@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { getHotelAccess } from "@/lib/tenant-access";
 import type { Hotel } from "@/lib/types";
 import { ActionButton } from "@/components/client/action-button";
-import { commandCheckInAction, commandCheckOutAction } from "@/app/actions/command-reservations";
+import { commandCheckInAction, commandCheckOutAction, commandCreateReservationAction } from "@/app/actions/command-reservations";
 
 export const metadata = { title: "Reservations | NEXORA COMMAND" };
 
@@ -23,17 +23,19 @@ export default async function CommandReservationsPage() {
   const canViewReservations = ["owner", "admin", "executive", "property_manager"].includes(access.organizationRole ?? "") || ["hotel_manager", "receptionist"].includes(access.hotelRole ?? "");
   if (!canViewReservations) redirect("/staff");
 
-  const [{ data: hotelRow, error: hotelError }, { data: rows, error: reservationError }] = await Promise.all([
+  const [{ data: hotelRow, error: hotelError }, { data: rows, error: reservationError }, { data: roomRows, error: roomsError }] = await Promise.all([
     db().from("hotels").select("*").eq("id", hotelId).eq("organization_id", access.organizationId).maybeSingle(),
     db().from("reservations")
       .select("id, booking_ref, check_in, check_out, adults, status, payment_status, balance, guest:guests(first_name, last_name, email), room:rooms(number, room_type)")
       .eq("hotel_id", hotelId)
       .order("check_in", { ascending: false })
       .limit(200),
+    db().from("rooms").select("id, number, room_type, rate, status").eq("hotel_id", hotelId).neq("status", "maintenance").order("number"),
   ]);
   if (hotelError || !hotelRow) redirect("/portfolio");
   const hotel = hotelRow as Hotel;
   const reservations = rows ?? [];
+  const rooms = roomRows ?? [];
   const active = reservations.filter((reservation) => ["confirmed", "checked_in"].includes(reservation.status)).length;
   const checkedIn = reservations.filter((reservation) => reservation.status === "checked_in").length;
   const awaiting = reservations.filter((reservation) => reservation.status === "confirmed").length;
@@ -50,9 +52,55 @@ export default async function CommandReservationsPage() {
           <p className="mt-2 text-sm text-muted">{hotel.name} · Recent 200 reservations</p>
         </header>
 
-        {reservationError ? (
-          <p role="alert" className="mt-6 rounded-xl border border-line bg-surface p-4 text-sm text-muted">Reservation data could not be loaded. Please check the database connection.</p>
+        {reservationError || roomsError ? (
+          <p role="alert" className="mt-6 rounded-xl border border-line bg-surface p-4 text-sm text-muted">Reservation or room data could not be loaded. Please check the database connection.</p>
         ) : null}
+
+        <section className="mt-6 rounded-2xl border border-line bg-surface p-5">
+          <h2 className="font-display text-lg font-bold">Create a reservation</h2>
+          <p className="mt-1 text-sm text-muted">Room availability is checked for the selected dates before the booking is saved.</p>
+          {rooms.length ? (
+            <form action={async (formData: FormData) => {
+              "use server";
+              const result = await commandCreateReservationAction(formData);
+              if (!result.ok) throw new Error(result.error);
+            }} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="grid gap-1 text-xs font-semibold text-muted">Guest first name
+                <input required name="firstName" maxLength={80} className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Guest last name
+                <input required name="lastName" maxLength={80} className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Email · optional
+                <input type="email" name="email" className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Phone · optional
+                <input type="tel" name="phone" maxLength={32} className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Room
+                <select required name="roomId" className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink">
+                  {rooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      Room {room.number} · {room.room_type} · {new Intl.NumberFormat("en", { style: "currency", currency: hotel.currency, maximumFractionDigits: 0 }).format(room.rate)} / night
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Adults
+                <input required name="adults" type="number" min="1" max="10" defaultValue="1" className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Check-in
+                <input required name="checkIn" type="date" className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Check-out
+                <input required name="checkOut" type="date" className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <button type="submit" className="self-end rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white">Create reservation</button>
+            </form>
+          ) : (
+            <p className="mt-4 rounded-xl bg-canvas p-4 text-sm text-muted">Add rooms to this property before creating reservations.</p>
+          )}
+        </section>
 
         <section className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[
@@ -96,7 +144,7 @@ export default async function CommandReservationsPage() {
                     </div>
                     <div className="sm:text-right">
                       <span className="rounded-full bg-canvas px-2.5 py-1 text-xs font-semibold capitalize text-muted">{String(reservation.status).replaceAll("_", " ")}</span>
-                      <p className="mt-2 text-xs text-muted">{reservation.payment_status} · Balance {money(Number(reservation.balance ?? 0), hotel.currency)}</p>
+                      <p className="mt-2 text-xs text-muted">{reservation.payment_status} · Balance {money(Number(reservation.balance ?? 0) * 100, hotel.currency)}</p>
                       {reservation.status === "confirmed" ? (
                         <div className="mt-3 sm:flex sm:justify-end">
                           <ActionButton action={commandCheckInAction.bind(null, reservation.id)} size="sm">Check in</ActionButton>
