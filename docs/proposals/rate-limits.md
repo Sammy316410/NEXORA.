@@ -60,10 +60,10 @@ The Workpeg bridge is called from Workpeg's servers, so many users may share one
 
 ## Decisions needed from you
 
-1. **If the counter call fails** (database error): fail open (let the request through, log it) or fail closed (refuse)? Proposed: open for login, demo and CSP reports, so a database blip does not lock staff out; closed for the bridge, which is machine-to-machine.
-2. **Client IP source.** The IP must come from a header the hosting platform sets and a client cannot forge. The README says the app is on Vercel, which I have not been able to verify, so the exact header is a decision to confirm once the host is known.
-3. **Starting limits.** The table above is a proposal.
-4. **Purge schedule.** `pg_cron` may not be enabled. Either enable it and schedule `select public.rate_limit_purge();` daily, or call purge opportunistically from the app (for example on about 1 in 500 hits). Rows are tiny, so a delay is harmless.
+1. **If the counter call fails** (database error). DECIDED by the owner, 2026-11-29: **login fails open** (the request goes through and the failure is logged; Supabase Auth's own protections stay in place). **The bridge fails closed** (the request is refused). Demo login and CSP reports were not part of that decision: they are still proposed to fail open, pending confirmation.
+2. **Client IP source.** OPEN. The owner asked that no header be assumed until the hosting provider and trusted proxy setup are verified. The IP must come from a header the hosting platform sets and a client cannot forge. The README says the app is on Vercel, which I have not been able to verify, so the exact header is a decision to confirm once the host is known.
+3. **Starting limits.** OPEN. The table above is a proposal. The owner asked to see the limits separately for login, demo login and the bridge before any implementation.
+4. **Purge schedule.** OPEN. No purge mechanism is to be implemented yet; whether `pg_cron` is available must be confirmed first. `pg_cron` may not be enabled. Either enable it and schedule `select public.rate_limit_purge();` daily, or call purge opportunistically from the app (for example on about 1 in 500 hits). Rows are tiny, so a delay is harmless.
 
 ## Tests (to run after approval, against a LOCAL Supabase only)
 
