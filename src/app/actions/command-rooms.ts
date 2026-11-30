@@ -26,6 +26,9 @@ export async function commandRoomStatusAction(roomId: string, formData: FormData
       throw new Error("Choose an allowed room status. Occupancy is controlled by guest check-in.");
     }
     const note = String(formData.get("note") ?? "").trim().slice(0, 200);
+    if (status === "maintenance" && !note) {
+      throw new Error("Add a reason before marking a room for maintenance.");
+    }
 
     const { data: room, error: roomError } = await db()
       .from("rooms")
