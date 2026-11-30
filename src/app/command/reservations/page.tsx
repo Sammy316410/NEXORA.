@@ -5,6 +5,8 @@ import { ArrowLeft, CalendarDays, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { getHotelAccess } from "@/lib/tenant-access";
 import type { Hotel } from "@/lib/types";
+import { ActionButton } from "@/components/client/action-button";
+import { commandCheckInAction, commandCheckOutAction } from "@/app/actions/command-reservations";
 
 export const metadata = { title: "Reservations | NEXORA COMMAND" };
 
@@ -95,6 +97,15 @@ export default async function CommandReservationsPage() {
                     <div className="sm:text-right">
                       <span className="rounded-full bg-canvas px-2.5 py-1 text-xs font-semibold capitalize text-muted">{String(reservation.status).replaceAll("_", " ")}</span>
                       <p className="mt-2 text-xs text-muted">{reservation.payment_status} · Balance {money(Number(reservation.balance ?? 0), hotel.currency)}</p>
+                      {reservation.status === "confirmed" ? (
+                        <div className="mt-3 sm:flex sm:justify-end">
+                          <ActionButton action={commandCheckInAction.bind(null, reservation.id)} size="sm">Check in</ActionButton>
+                        </div>
+                      ) : reservation.status === "checked_in" ? (
+                        <div className="mt-3 sm:flex sm:justify-end">
+                          <ActionButton action={commandCheckOutAction.bind(null, reservation.id)} variant="secondary" size="sm" confirmText="Check out this guest? Guest access will be revoked, the room will move to Cleaning, and housekeeping will receive a task.">Check out</ActionButton>
+                        </div>
+                      ) : null}
                     </div>
                   </article>
                 );
