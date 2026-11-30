@@ -88,7 +88,7 @@ export default async function CommandRoomsPage() {
                   <form action={async (formData: FormData) => {
                     "use server";
                     const result = await commandRoomStatusAction(room.id, formData);
-                    if (!result.ok) throw new Error(result.message);
+                    if (!result.ok) throw new Error(result.error);
                   }} className="mt-4 grid gap-2 border-t border-line pt-3">
                     <label className="text-xs font-semibold text-muted" htmlFor={`room-status-${room.id}`}>Update room status</label>
                     <select id={`room-status-${room.id}`} name="status" defaultValue={room.status === "occupied" ? "cleaning" : room.status} className="h-10 rounded-lg border border-line bg-canvas px-2 text-xs">
