@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { supabaseServer } from "@/lib/supabase/server";
-import { getAccessibleHotels, writeAuditEvent } from "@/lib/tenant-access";
+import { getAccessibleHotels, getOrganizationAccess, writeAuditEvent } from "@/lib/tenant-access";
 
 function slugPart(value: string) {
   return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
@@ -77,6 +77,53 @@ export async function completeOwnerOnboarding(formData: FormData): Promise<void>
     resourceType: "hotel",
     resourceId: data[0].hotel_id,
     metadata: { hotelName, organizationName },
+  });
+  redirect("/portfolio");
+}
+
+
+export async function addHotelToOrganization(formData: FormData): Promise<void> {
+  const organizationId = String(formData.get("organizationId") ?? "").trim();
+  const hotelName = String(formData.get("hotelName") ?? "").trim();
+  const shortName = String(formData.get("shortName") ?? "").trim();
+  const address = String(formData.get("address") ?? "").trim();
+  const timezone = String(formData.get("timezone") ?? "Africa/Lagos").trim();
+  const currency = String(formData.get("currency") ?? "NGN").trim().toUpperCase();
+
+  if (!organizationId || hotelName.length < 2 || hotelName.length > 100 ||
+      shortName.length > 32 || address.length > 200 ||
+      !/^[A-Z]{3}$/.test(currency) || timezone.length > 64) {
+    redirect("/portfolio/add?error=details");
+  }
+
+  const supabase = await supabaseServer();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) redirect("/login");
+  const access = await getOrganizationAccess(organizationId);
+  if (!access || !["owner", "admin"].includes(access.role)) redirect("/portfolio");
+
+  const slug = `${slugPart(hotelName)}-${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+  const { data: hotelId, error } = await db().rpc("nexora_add_hotel_to_organization", {
+    p_user_id: user.id,
+    p_organization_id: organizationId,
+    p_hotel_name: hotelName,
+    p_hotel_slug: slug,
+    p_short_name: shortName || hotelName.slice(0, 32),
+    p_address: address || null,
+    p_timezone: timezone,
+    p_currency: currency,
+  });
+  if (error || !hotelId) throw new Error("We couldn't add this property. Please try again.");
+
+  await writeAuditEvent({
+    organizationId,
+    hotelId,
+    actorUserId: user.id,
+    actorType: "user",
+    action: "organization.hotel_added",
+    resourceType: "hotel",
+    resourceId: hotelId,
+    metadata: { hotelName },
   });
   redirect("/portfolio");
 }
