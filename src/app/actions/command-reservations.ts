@@ -3,7 +3,6 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { attempt, type ActionResult } from "@/lib/action-result";
-import { db } from "@/lib/db";
 import { checkIn, checkOut, getReservation, issueGuestAccess, revokeGuestAccess } from "@/lib/hotel";
 import { getHotelAccess, writeAuditEvent } from "@/lib/tenant-access";
 
