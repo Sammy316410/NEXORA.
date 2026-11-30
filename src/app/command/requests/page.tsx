@@ -95,7 +95,7 @@ export default async function CommandRequestsPage() {
                       <span className="font-display text-xl font-extrabold">Room {request.room?.number ?? "—"}</span>
                       <span className="text-xs text-muted">{request.code}</span>
                       <span className="rounded-full bg-canvas px-2.5 py-1 text-xs font-semibold capitalize text-muted">{request.priority}</span>
-                      {request.ai_suggested ? <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 text-xs font-semibold text-muted"><Sparkles className="size-3" /> AI sorted</span> : null}
+                      {request.ai_suggested ? <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 text-xs font-semibold text-muted"><Sparkles className="size-3" /> AI sorted · {request.ai_engine === "claude" ? "Claude" : "Rules"} · {request.ai_confidence ?? "unknown"} confidence</span> : null}
                     </div>
                     <h2 className="mt-2 text-base font-bold">{request.title}</h2>
                     <p className="mt-1 text-sm text-muted">{request.guest?.first_name ?? "Guest"} · {DEPARTMENT_LABEL[request.department_id] ?? request.department_id} · {new Date(request.created_at).toLocaleString("en", { timeZone: hotel.timezone, dateStyle: "medium", timeStyle: "short" })}</p>
