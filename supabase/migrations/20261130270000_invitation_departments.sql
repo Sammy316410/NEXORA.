@@ -57,6 +57,10 @@ begin
         'housekeeping', 'maintenance', 'service_staff', 'finance_staff') then
       raise exception 'Hotel invitation details are invalid';
     end if;
+    if p_role in ('department_manager', 'receptionist', 'housekeeping', 'maintenance', 'service_staff')
+      and p_department_id is null then
+      raise exception 'This hotel role requires a department assignment';
+    end if;
 
     if not exists (
       select 1 from public.hotels

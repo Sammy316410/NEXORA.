@@ -108,7 +108,7 @@ export default async function InvitationsPage({
                 <option value="">No department assigned</option>
                 {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
               </select>
-              <span className="text-xs font-normal text-muted">Required for department managers; other roles can be assigned later.</span>
+              <span className="text-xs font-normal text-muted">Required for department managers, receptionists, housekeeping, maintenance and service staff.</span>
             </label>
             <button type="submit" className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white sm:col-span-2">Create hotel invitation</button>
           </form>

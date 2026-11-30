@@ -48,7 +48,7 @@ export async function createTenantInvitation(formData: FormData): Promise<void> 
     if (!canInvite || !(hotelRoles as readonly string[]).includes(role)) {
       redirect("/command/invitations?error=role");
     }
-    if (role === "department_manager" && !departmentId) {
+    if (["department_manager", "receptionist", "housekeeping", "maintenance", "service_staff"].includes(role) && !departmentId) {
       redirect("/command/invitations?error=role");
     }
     if (departmentId) {
