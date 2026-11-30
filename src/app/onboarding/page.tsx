@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { getAccessibleHotels } from "@/lib/tenant-access";
 import { completeOwnerOnboarding } from "@/app/actions/owner-onboarding";
+import { signOut } from "@/app/actions/staff";
 import { NexoraLogo } from "@/components/brand";
 
 export const metadata = { title: "Register your hotel | NEXORA" };
@@ -67,7 +68,7 @@ export default async function OwnerOnboardingPage({ searchParams }: { searchPara
             <p className="mt-3 text-center text-xs text-muted">You’ll become the organisation owner. No extra group setup is required.</p>
           </div>
         </form>
-        <p className="mt-5 text-center text-sm text-muted">Wrong account? <Link href="/login" className="font-semibold underline">Sign out and switch</Link></p>
+        <form action={signOut} className="mt-5 text-center"><button type="submit" className="text-sm font-semibold text-muted underline">Sign out and switch account</button></form>
       </div>
     </main>
   );
