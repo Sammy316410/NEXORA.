@@ -44,18 +44,12 @@ export async function commandCheckInAction(reservationId: string): Promise<Actio
 
 export async function commandCheckOutAction(reservationId: string): Promise<ActionResult> {
   return attempt(async () => {
-    const { access, reservation, hotelId } = await authorisedReservation(reservationId);
-    const updated = await checkOut(reservationId, { type: "system", name: "NEXORA COMMAND" });
-    await writeAuditEvent({
-      organizationId: access.organizationId,
-      hotelId,
-      actorUserId: access.userId,
-      actorType: "user",
-      action: "reservation.check_out",
-      resourceType: "reservation",
-      resourceId: reservationId,
-      metadata: { bookingRef: reservation.booking_ref, roomNumber: updated.room.number },
-    });
+    const { access } = await authorisedReservation(reservationId);
+    const updated = await checkOut(
+      reservationId,
+      { type: "system", name: "NEXORA COMMAND" },
+      access.userId,
+    );
     refreshCommand();
     return {
       ok: true,

@@ -139,7 +139,7 @@ export async function checkInAction(reservationId: string): Promise<ActionResult
 export async function checkOutAction(reservationId: string): Promise<ActionResult> {
   return attempt(async () => {
     const manager = await requireManager();
-    const res = await checkOut(reservationId, actorFor(manager));
+    const res = await checkOut(reservationId, actorFor(manager), manager.user_id ?? undefined);
     refresh();
     return {
       ok: true,

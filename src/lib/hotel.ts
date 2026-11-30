@@ -3,7 +3,8 @@ import { randomBytes, randomInt } from "node:crypto";
 import { cookies } from "next/headers";
 import { db, exactIlike, sameText } from "./db";
 import { ping, topics } from "./realtime";
-import { createRequest, EngineError } from "./requests";
+import { EngineError } from "./requests";
+import { syncRequestToWorkpeg } from "./workpeg";
 import { todayISO } from "./format";
 import type { Actor, Guest, Hotel, Reservation, Room, RoomStatus, Service, Staff } from "./types";
 import { getAccessibleHotels, getHotelAccess } from "./tenant-access";
@@ -270,32 +271,39 @@ export async function checkIn(reservationId: string, actorUserId?: string): Prom
  * Checkout = one click that joins three departments: guest access is revoked,
  * the room goes to Cleaning, and housekeeping gets a cleaning task.
  */
-export async function checkOut(reservationId: string, actor: Actor): Promise<ReservationView> {
+export async function checkOut(
+  reservationId: string,
+  actor: Actor,
+  actorUserId?: string,
+): Promise<ReservationView> {
   const res = await getReservation(reservationId);
   if (!res) throw new EngineError("Reservation not found.", "not_found");
   if (res.status !== "checked_in") throw new EngineError("Only an in-house guest can be checked out.", "conflict");
-  const { data: cleaningService, error: serviceError } = await db()
-    .from("services")
-    .select("id")
-    .eq("hotel_id", res.hotel_id)
-    .eq("name", "Room cleaning")
-    .eq("active", true)
-    .maybeSingle();
-  if (serviceError || !cleaningService) {
-    throw new EngineError("This hotel's Room cleaning service is not configured. Ask a manager to review the service catalogue.", "invalid");
-  }
-  const now = new Date().toISOString();
-  await db().from("reservations").update({ status: "checked_out", access_revoked_at: now }).eq("id", res.id);
-  await db().from("rooms").update({ status: "cleaning", status_note: "Checkout clean", updated_at: now }).eq("id", res.room_id);
-  await createRequest({
-    hotelId: res.hotel_id,
-    roomId: res.room_id,
-    serviceId: cleaningService.id,
-    note: "Checkout clean: prepare the room for the next guest",
-    source: "system",
-    actor: { type: "system", name: `NEXORA (checkout by ${actor.name})` },
+
+  const { data, error } = await db().rpc("nexora_check_out_reservation", {
+    p_reservation_id: res.id,
+    p_user_id: actorUserId ?? null,
+    p_actor_name: actor.name.slice(0, 120),
   });
-  announceHotel(res.hotel_id, "reservation", { room: res.room.number, status: "checked_out" });
+  if (error) {
+    const message = error.message || "";
+    throw new EngineError(
+      /room cleaning service is not configured/i.test(message)
+        ? "This hotel's Room cleaning service is not configured. Ask a manager to review the service catalogue."
+        : "Could not complete checkout. Refresh the reservation and try again.",
+      "conflict",
+    );
+  }
+  const created = (data as { reservation_id: string; request_id: string; request_code: string }[] | null)?.[0];
+  if (!created) throw new EngineError("Checkout was not completed. Please try again.", "conflict");
+
+  // Workpeg is a secondary integration; the hotel transaction is already committed.
+  await syncRequestToWorkpeg(created.request_id);
+  announceHotel(res.hotel_id, "reservation", {
+    room: res.room.number,
+    status: "checked_out",
+    request: created.request_code,
+  });
   return (await getReservation(res.id))!;
 }
 
