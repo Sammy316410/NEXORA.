@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { attempt, type ActionResult } from "@/lib/action-result";
 import { db } from "@/lib/db";
-import { getHotelAccess, writeAuditEvent } from "@/lib/tenant-access";
+import { getHotelAccess } from "@/lib/tenant-access";
 import { EngineError } from "@/lib/requests";
 
 async function approvalContext(approvalId: string) {
@@ -43,35 +43,17 @@ async function decide(approvalId: string, decision: "approved" | "rejected", not
     const { access, hotelId, approval } = await approvalContext(approvalId);
     const now = new Date().toISOString();
     const decisionNote = (note ?? "").trim().slice(0, 500) || null;
-    const { data, error } = await db()
-      .from("ai_automation_approvals")
-      .update({
-        status: decision,
-        decided_by: access.userId,
-        decided_at: now,
-        decision_note: decisionNote,
-        updated_at: now,
-      })
-      .eq("id", approvalId)
-      .eq("hotel_id", hotelId)
-      .eq("organization_id", access.organizationId)
-      .eq("status", "pending")
-      .gt("expires_at", now)
-      .select("id")
-      .maybeSingle();
-    if (error) throw new Error(`Could not save approval decision: ${error.message}`);
-    if (!data) throw new EngineError("This approval was already reviewed or has expired. Refresh the page.", "conflict");
-
-    await writeAuditEvent({
-      organizationId: access.organizationId,
-      hotelId,
-      actorUserId: access.userId,
-      actorType: "user",
-      action: decision === "approved" ? "ai.approval_approved" : "ai.approval_rejected",
-      resourceType: "ai_automation_approval",
-      resourceId: approval.id,
-      metadata: { proposedAction: approval.action, resourceType: approval.resource_type, resourceId: approval.resource_id },
+    const { data, error } = await db().rpc("nexora_decide_ai_approval", {
+      p_approval_id: approvalId,
+      p_actor_user_id: access.userId,
+      p_decision: decision,
+      p_decision_note: decisionNote,
     });
+    if (error) throw new Error(`Could not save approval decision: ${error.message}`);
+    if (!data?.ok) {
+      throw new EngineError(data?.reason ?? "Approval could not be recorded. Refresh the page.", "conflict");
+    }
+
     revalidatePath("/command/ai/approvals");
     revalidatePath("/command/ai");
     return { ok: true, message: decision === "approved"
