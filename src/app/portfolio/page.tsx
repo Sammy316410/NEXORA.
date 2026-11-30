@@ -25,6 +25,8 @@ export default async function PortfolioPage() {
           <div className="flex items-center gap-2">
             {platformAccess?.role === "super_admin" ? (
               <Link href="/platform" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface">Platform control</Link>
+            ) : platformAccess?.role === "support" ? (
+              <Link href="/platform/audit" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface">Platform audit</Link>
             ) : null}
             <form action={signOut}>
               <button type="submit" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface">Sign out</button>

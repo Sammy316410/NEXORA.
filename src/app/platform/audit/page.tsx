@@ -21,7 +21,7 @@ type AuditEntry = {
 };
 
 export default async function PlatformAuditPage() {
-  await requirePlatformAdmin(["super_admin", "support"]);
+  const platformAccess = await requirePlatformAdmin(["super_admin", "support"]);
   const { data, error } = await db().from("audit_logs")
     .select("id, organization_id, hotel_id, actor_user_id, actor_type, action, resource_type, resource_id, outcome, metadata, created_at")
     .order("created_at", { ascending: false }).limit(200);
@@ -59,7 +59,7 @@ export default async function PlatformAuditPage() {
                   <p className="mt-1 text-xs text-muted">{new Date(entry.created_at).toLocaleString()}</p>
                 </div>
               </div>
-              {Object.keys(entry.metadata ?? {}).length ? (
+              {platformAccess.role === "super_admin" && Object.keys(entry.metadata ?? {}).length ? (
                 <pre className="mt-3 overflow-x-auto rounded-xl bg-canvas p-3 text-xs text-muted">{JSON.stringify(entry.metadata, null, 2)}</pre>
               ) : null}
             </article>
