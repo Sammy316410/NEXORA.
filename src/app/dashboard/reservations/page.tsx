@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { fmtDate, fmtDateTime, fmtMoney, todayISO, fmtMinor } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
 import { accessProblem } from "@/lib/guest-session";
-import { checkInAction, checkOutAction, issueAccessAction, revokeAccessAction } from "@/app/actions/manager";
+import { commandCheckInAction, commandCheckOutAction, commandIssueAccessAction, commandRevokeAccessAction } from "@/app/actions/command-reservations";
 import { cn } from "@/lib/cn";
 import { Card, PageTitle } from "@/components/ui";
 import { Chip } from "@/components/status";
@@ -149,13 +149,13 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
 
             <div className="mt-4 flex gap-2">
               {selected.status === "confirmed" ? (
-                <ActionButton action={checkInAction.bind(null, selected.id)} className="flex-1">
+                <ActionButton action={commandCheckInAction.bind(null, selected.id)} className="flex-1">
                   Check in
                 </ActionButton>
               ) : null}
               {selected.status === "checked_in" ? (
                 <ActionButton
-                  action={checkOutAction.bind(null, selected.id)}
+                  action={commandCheckOutAction.bind(null, selected.id)}
                   variant="secondary"
                   className="flex-1"
                   confirmText={`Check out ${selected.guest.first_name}? Their link stops working, Room ${selected.room.number} goes to Cleaning and housekeeping gets a task.`}
@@ -230,10 +230,10 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
                   </div>
                   <p className="mt-2 text-xs text-muted">The guest confirms their last name on first open. Sending by WhatsApp or SMS is next on the roadmap.</p>
                   <div className="mt-3 flex gap-2">
-                    <ActionButton action={issueAccessAction.bind(null, selected.id)} variant="secondary" size="sm" confirmText="Issue a new link? The current link and QR code stop working.">
+                    <ActionButton action={commandIssueAccessAction.bind(null, selected.id)} variant="secondary" size="sm" confirmText="Issue a new link? The current link and QR code stop working.">
                       New link
                     </ActionButton>
-                    <ActionButton action={revokeAccessAction.bind(null, selected.id)} variant="danger" size="sm" confirmText="Revoke guest access now?">
+                    <ActionButton action={commandRevokeAccessAction.bind(null, selected.id)} variant="danger" size="sm" confirmText="Revoke guest access now?">
                       Revoke
                     </ActionButton>
                   </div>
@@ -242,7 +242,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
                 <div className="mt-2 space-y-3 text-sm">
                   <p className="text-muted">{selected.status === "checked_in" ? "No active link for this stay." : "A link is issued at check-in."}</p>
                   {selected.status === "checked_in" ? (
-                    <ActionButton action={issueAccessAction.bind(null, selected.id)} size="sm">
+                    <ActionButton action={commandIssueAccessAction.bind(null, selected.id)} size="sm">
                       Issue guest link
                     </ActionButton>
                   ) : null}
