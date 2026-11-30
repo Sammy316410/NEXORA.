@@ -17,19 +17,6 @@ type QueueEvent = {
   attempts: number;
 };
 
-type Priority = "low" | "normal" | "high" | "urgent";
-
-const PRIORITY_RANK: Record<Priority, number> = {
-  low: 0,
-  normal: 1,
-  high: 2,
-  urgent: 3,
-};
-
-function isPriority(value: unknown): value is Priority {
-  return value === "low" || value === "normal" || value === "high" || value === "urgent";
-}
-
 async function finish(eventId: string, status: "processed" | "failed" | "ignored", error?: string) {
   const { data, error: rpcError } = await db().rpc("nexora_finish_ai_automation_event", {
     p_event_id: eventId,
@@ -97,7 +84,7 @@ async function processGuestRequestCreated(event: QueueEvent): Promise<void> {
   }
 
   const policy = evaluateAutomationPolicy("escalate_priority", {
-    // This is verified tenant/resource ownership, not a human approval.
+    // System event provenance is verified separately from human property access.
     propertyAccessVerified: false,
     systemEventVerified: true,
     confidence: "high",
