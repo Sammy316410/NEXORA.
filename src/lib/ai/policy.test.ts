@@ -37,3 +37,10 @@ test("payments, refunds, permissions and tenant settings are never AI-authorized
     assert.equal(evaluateAutomationPolicy(action, { ...verified, managerApproved: true }).decision, "blocked");
   }
 });
+
+test("verified system events may propose approval-required operations but cannot bypass blocked actions", () => {
+  const systemEvent = { propertyAccessVerified: false, systemEventVerified: true };
+  assert.equal(evaluateAutomationPolicy("escalate_priority", systemEvent).decision, "approval_required");
+  assert.equal(evaluateAutomationPolicy("classify_guest_request", systemEvent).decision, "automatic");
+  assert.equal(evaluateAutomationPolicy("refund_payment", { ...systemEvent, managerApproved: true }).decision, "blocked");
+});
