@@ -141,10 +141,9 @@ async function processGuestRequestCreated(event: QueueEvent): Promise<void> {
 }
 
 /**
- * Claim and analyse a small batch of guest-request events.
- * This function is server-only and is not wired to a public route or cron yet.
- * It never performs an operational mutation; proposed priority changes enter
- * the manager approval inbox and remain pending until a human acts.
+ * Claim and analyse a small batch of guest-request events, then execute only
+ * explicitly approved priority proposals through the restricted SQL executor.
+ * Every other operational action remains outside this worker's authority.
  */
 export async function runAiAutomationWorker(batchSize = 10): Promise<{ claimed: number; processed: number; failed: number; approvals: { processed: number; executed: number; cancelled: number } }> {
   const limit = Math.max(1, Math.min(Math.floor(batchSize), 20));
