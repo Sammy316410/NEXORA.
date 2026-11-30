@@ -1,0 +1,59 @@
+
+name: Audit dry run (temporary)
+
+on:
+  push:
+    branches: ["phase-0/safety-net"]
+    paths:
+      - ".github/workflows/audit-dry-run.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit-dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Record starting state
+        run: |
+          echo "Commit: $(git rev-parse HEAD)"
+          sha256sum package.json package-lock.json | tee /tmp/before.sha
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Inspect minimatch versions
+        run: npm ls minimatch --all || true
+
+      - name: Run npm audit dry run
+        shell: bash
+        run: |
+          set +e
+          npm audit fix --dry-run 2>&1 | tee /tmp/dry-run.txt
+          result=${PIPESTATUS[0]}
+          echo "npm exit code: $result"
+          {
+            echo '## npm audit fix --dry-run output'
+            echo '```text'
+            cat /tmp/dry-run.txt
+            echo '```'
+            echo "npm exit code: $result"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
+
+      - name: Verify no dependency files changed
+        if: always()
+        run: |
+          sha256sum -c /tmp/before.sha
+          git status --short
