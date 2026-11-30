@@ -4,6 +4,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { supabaseServer } from "./supabase/server";
+import type { Hotel } from "./types";
 
 export type OrganizationRole =
   | "owner"
@@ -72,7 +73,7 @@ export type TenantAccess = {
   organizationId: string;
   hotelId: string;
   organizationRole: OrganizationRole | null;
-  hotelRole: HotelRole;
+  hotelRole: HotelRole | null;
 };
 
 /**
@@ -86,30 +87,44 @@ export async function getHotelAccess(hotelId: string): Promise<TenantAccess | nu
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   if (userError || !user) return null;
 
-  const { data: membership, error: membershipError } = await db()
-    .from("hotel_members")
-    .select("organization_id, hotel_id, user_id, role")
-    .eq("hotel_id", hotelId)
-    .eq("user_id", user.id)
+  const { data: hotel, error: hotelError } = await db()
+    .from("hotels")
+    .select("id, organization_id")
+    .eq("id", hotelId)
     .maybeSingle();
+  if (hotelError || !hotel?.organization_id) return null;
 
-  if (membershipError || !membership) return null;
+  const [{ data: membership, error: membershipError }, { data: organizationMembership, error: organizationError }] =
+    await Promise.all([
+      db()
+        .from("hotel_members")
+        .select("role")
+        .eq("hotel_id", hotelId)
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      db()
+        .from("organization_members")
+        .select("role")
+        .eq("organization_id", hotel.organization_id)
+        .eq("user_id", user.id)
+        .maybeSingle(),
+    ]);
 
-  const { data: organizationMembership, error: organizationError } = await db()
-    .from("organization_members")
-    .select("role")
-    .eq("organization_id", membership.organization_id)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  if (membershipError || organizationError) return null;
+  const organizationRole = (organizationMembership?.role as OrganizationRole | undefined) ?? null;
+  const hotelRole = (membership?.role as HotelRole | undefined) ?? null;
+  const organizationWideManager = ["owner", "admin", "executive"].includes(organizationRole ?? "");
 
-  if (organizationError && organizationError.code !== "PGRST116") return null;
+  // Organisation leaders can switch between every hotel in their organisation.
+  // Other roles require an explicit property membership.
+  if (!hotelRole && !organizationWideManager) return null;
 
   return {
     userId: user.id,
-    organizationId: membership.organization_id,
-    hotelId: membership.hotel_id,
-    organizationRole: (organizationMembership?.role as OrganizationRole | undefined) ?? null,
-    hotelRole: membership.role as HotelRole,
+    organizationId: hotel.organization_id,
+    hotelId,
+    organizationRole,
+    hotelRole,
   };
 }
 
@@ -118,7 +133,9 @@ export async function requireHotelAccess(
   allowedRoles?: readonly HotelRole[],
 ): Promise<TenantAccess> {
   const access = await getHotelAccess(hotelId);
-  if (!access || (allowedRoles && !allowedRoles.includes(access.hotelRole))) {
+  const organizationWideManager =
+    access && ["owner", "admin", "executive"].includes(access.organizationRole ?? "");
+  if (!access || (allowedRoles && !organizationWideManager && (!access.hotelRole || !allowedRoles.includes(access.hotelRole)))) {
     redirect("/login");
   }
   return access;
