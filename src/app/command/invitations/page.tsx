@@ -40,7 +40,7 @@ export default async function InvitationsPage({
   if (!canManageHotel) redirect("/command");
 
   const inviteLink = params.link
-    ? `/command/invitations?accept=${encodeURIComponent(params.link)}`
+    ? `/invite/accept?token=${encodeURIComponent(params.link)}`
     : null;
 
   return (
