@@ -55,6 +55,12 @@ export default async function CommandPage() {
           </div>
         </section>
 
+        <div className="mt-6">
+          <Link href="/command/invitations" className="inline-flex rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-canvas">
+            Manage team access
+          </Link>
+        </div>
+
         <section className="mt-6 rounded-2xl border border-dashed border-line p-6">
           <h2 className="font-display text-lg font-bold">Property workspace</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
