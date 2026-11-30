@@ -20,14 +20,31 @@ export default async function CommandStaffPage() {
     ["hotel_manager", "department_manager"].includes(access.hotelRole ?? "");
   if (!canViewWorkforce) redirect("/command");
 
+  const organisationWide = ["owner", "admin", "executive", "property_manager"].includes(access.organizationRole ?? "");
+  let departmentId: string | null = null;
+  if (access.hotelRole === "department_manager" && !organisationWide) {
+    const { data: profile, error: profileError } = await db()
+      .from("staff")
+      .select("department_id")
+      .eq("hotel_id", hotelId)
+      .eq("user_id", access.userId)
+      .maybeSingle();
+    if (profileError || !profile?.department_id) redirect("/staff");
+    departmentId = profile.department_id;
+  }
+
+  const staffQuery = db().from("staff")
+    .select("id, full_name, email, role, job_title, department_id, on_duty, last_seen_at")
+    .eq("hotel_id", hotelId);
+  const scopedStaffQuery = departmentId ? staffQuery.eq("department_id", departmentId) : staffQuery;
   const [{ data: hotelRow, error: hotelError }, { data: staffRows, error: staffError }] = await Promise.all([
     db().from("hotels").select("*").eq("id", hotelId).eq("organization_id", access.organizationId).maybeSingle(),
-    db().from("staff").select("id, full_name, email, role, job_title, department_id, on_duty, last_seen_at")
-      .eq("hotel_id", hotelId).order("full_name"),
+    scopedStaffQuery.order("full_name"),
   ]);
   if (hotelError || !hotelRow) redirect("/portfolio");
   const hotel = hotelRow as Hotel;
   const staff = (staffRows ?? []) as Staff[];
+  const canInvite = ["owner", "admin"].includes(access.organizationRole ?? "") || access.hotelRole === "hotel_manager";
   const onDuty = staff.filter((member) => member.on_duty).length;
 
   return (
@@ -40,9 +57,9 @@ export default async function CommandStaffPage() {
           <div>
             <p className="text-xs font-semibold tracking-[0.2em] text-muted">NEXORA · COMMAND · WORKFORCE</p>
             <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight">Team directory</h1>
-            <p className="mt-2 text-sm text-muted">{hotel.name} · Staff assigned to this property</p>
+            <p className="mt-2 text-sm text-muted">{hotel.name} · {departmentId ? `${departmentName(departmentId)} department` : "Staff assigned to this property"}</p>
           </div>
-          <Link href="/command/invitations" className="rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Invite team member</Link>
+          {canInvite ? <Link href="/command/invitations" className="rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Invite team member</Link> : null}
         </header>
 
         {staffError ? (
@@ -68,8 +85,8 @@ export default async function CommandStaffPage() {
           <div className="flex items-center gap-2 border-b border-line p-5">
             <Users className="size-5 text-muted" aria-hidden="true" />
             <div>
-              <h2 className="font-display text-lg font-bold">Property workforce</h2>
-              <p className="text-xs text-muted">A staff member&apos;s account is not duplicated when management accesses multiple properties.</p>
+              <h2 className="font-display text-lg font-bold">{departmentId ? "Department workforce" : "Property workforce"}</h2>
+              <p className="text-xs text-muted">{departmentId ? "Only staff assigned to your department are shown." : "A staff member&apos;s account is not duplicated when management accesses multiple properties."}</p>
             </div>
           </div>
           {staff.length ? (
