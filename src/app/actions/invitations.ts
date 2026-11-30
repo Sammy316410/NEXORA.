@@ -19,6 +19,7 @@ export async function createTenantInvitation(formData: FormData): Promise<void> 
   const hotelId = String(formData.get("hotelId") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const role = String(formData.get("role") ?? "").trim();
+  const departmentId = String(formData.get("departmentId") ?? "").trim();
   const scope = hotelId ? "hotel" : "organization";
 
   if (!organizationId || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -47,12 +48,25 @@ export async function createTenantInvitation(formData: FormData): Promise<void> 
     if (!canInvite || !(hotelRoles as readonly string[]).includes(role)) {
       redirect("/command/invitations?error=role");
     }
+    if (role === "department_manager" && !departmentId) {
+      redirect("/command/invitations?error=role");
+    }
+    if (departmentId) {
+      const { data: department, error: departmentError } = await db()
+        .from("departments")
+        .select("id")
+        .eq("id", departmentId)
+        .eq("hotel_id", hotelId)
+        .maybeSingle();
+      if (departmentError || !department) redirect("/command/invitations?error=role");
+    }
   }
 
   const token = randomBytes(32).toString("hex");
-  const { error } = await db().rpc("nexora_create_tenant_invitation", {
+  const { error } = await db().rpc("nexora_create_tenant_invitation_v2", {
     p_organization_id: organizationId,
     p_hotel_id: hotelId || null,
+    p_department_id: departmentId || null,
     p_email: email,
     p_scope: scope,
     p_role: role,

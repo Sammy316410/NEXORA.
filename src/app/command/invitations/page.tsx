@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
 import { getHotelAccess } from "@/lib/tenant-access";
 import { createTenantInvitation } from "@/app/actions/invitations";
 
@@ -34,6 +35,13 @@ export default async function InvitationsPage({
   if (!hotelId) redirect("/portfolio");
   const access = await getHotelAccess(hotelId);
   if (!access) redirect("/portfolio");
+
+  const { data: departmentRows } = await db()
+    .from("departments")
+    .select("id, name")
+    .eq("hotel_id", hotelId)
+    .order("sort");
+  const departments = departmentRows ?? [];
 
   const canManageOrganization = ["owner", "admin"].includes(access.organizationRole ?? "");
   const canManageHotel = canManageOrganization || access.hotelRole === "hotel_manager";
@@ -94,6 +102,13 @@ export default async function InvitationsPage({
               <select name="role" required className="h-11 rounded-xl border border-line bg-canvas px-3">
                 {hotelRoles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
+            </label>
+            <label className="grid gap-1 text-sm font-medium sm:col-span-2">Department
+              <select name="departmentId" defaultValue="" className="h-11 rounded-xl border border-line bg-canvas px-3">
+                <option value="">No department assigned</option>
+                {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+              </select>
+              <span className="text-xs font-normal text-muted">Required for department managers; other roles can be assigned later.</span>
             </label>
             <button type="submit" className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white sm:col-span-2">Create hotel invitation</button>
           </form>
