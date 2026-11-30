@@ -134,9 +134,9 @@ export function RequestForm({
                 Track that request
               </Link>
             ) : null}
-            <button type="submit" name="force" value="1" className="rounded-xl border border-line-strong bg-surface px-4 py-2.5 font-medium">
+            <SubmitButton name="force" value="1" pendingText="Sending another…" size="md" className="rounded-xl px-4 py-2.5">
               Send another anyway
-            </button>
+            </SubmitButton>
           </div>
         </div>
       ) : state && !state.ok ? (
