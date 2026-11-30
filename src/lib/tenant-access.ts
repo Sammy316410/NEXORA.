@@ -66,6 +66,46 @@ export async function requireOrganizationAccess(
   return access;
 }
 
+/**
+ * List only properties visible to the signed-in user. Organisation owners,
+ * admins and executives see every hotel in their organisation; all other
+ * users see only hotels with an explicit hotel_members record.
+ */
+export async function getAccessibleHotels(): Promise<Hotel[]> {
+  const supabase = await supabaseServer();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) return [];
+
+  const [{ data: organizationMemberships, error: organizationError }, { data: hotelMemberships, error: hotelError }] =
+    await Promise.all([
+      db().from("organization_members").select("organization_id, role").eq("user_id", user.id),
+      db().from("hotel_members").select("hotel_id").eq("user_id", user.id),
+    ]);
+
+  if (organizationError || hotelError) return [];
+  const organizationIds = (organizationMemberships ?? [])
+    .filter((membership) => ["owner", "admin", "executive"].includes(membership.role))
+    .map((membership) => membership.organization_id as string);
+  const hotelIds = new Set((hotelMemberships ?? []).map((membership) => membership.hotel_id as string));
+
+  const queries = [];
+  if (organizationIds.length) {
+    queries.push(db().from("hotels").select("*").in("organization_id", organizationIds));
+  }
+  if (hotelIds.size) {
+    queries.push(db().from("hotels").select("*").in("id", [...hotelIds]));
+  }
+  if (!queries.length) return [];
+
+  const results = await Promise.all(queries);
+  if (results.some((result) => result.error)) return [];
+  const unique = new Map<string, Hotel>();
+  for (const result of results) {
+    for (const hotel of (result.data ?? []) as Hotel[]) unique.set(hotel.id, hotel);
+  }
+  return [...unique.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export type PlatformRole = "super_admin" | "support";
 
 export type TenantAccess = {
