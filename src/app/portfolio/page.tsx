@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Building2, MapPin, ArrowRight, ShieldCheck } from "lucide-react";
 import { getAccessibleHotels } from "@/lib/tenant-access";
+import { selectHotel } from "@/app/actions/tenant";
 
 export const metadata = { title: "Hotel portfolio | NEXORA" };
 
@@ -53,6 +54,12 @@ export default async function PortfolioPage() {
                     <span>{hotel.currency} · {hotel.timezone}</span>
                     <span className="font-semibold">Access verified</span>
                   </div>
+                  <form action={selectHotel} className="mt-4">
+                    <input type="hidden" name="hotelId" value={hotel.id} />
+                    <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">
+                      Open property <ArrowRight className="size-4" aria-hidden="true" />
+                    </button>
+                  </form>
                 </article>
               ))}
             </div>
