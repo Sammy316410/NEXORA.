@@ -146,7 +146,7 @@ async function processGuestRequestCreated(event: QueueEvent): Promise<void> {
  * It never performs an operational mutation; proposed priority changes enter
  * the manager approval inbox and remain pending until a human acts.
  */
-export async function runAiAutomationWorker(batchSize = 10): Promise<{ claimed: number; processed: number; failed: number }> {
+export async function runAiAutomationWorker(batchSize = 10): Promise<{ claimed: number; processed: number; failed: number; approvals: { processed: number; executed: number; cancelled: number } }> {
   const limit = Math.max(1, Math.min(Math.floor(batchSize), 20));
   const { data, error } = await db().rpc("nexora_claim_ai_automation_events", { p_limit: limit });
   if (error) throw new Error(`Could not claim AI events: ${error.message}`);
@@ -175,5 +175,20 @@ export async function runAiAutomationWorker(batchSize = 10): Promise<{ claimed: 
     }
   }
 
-  return { claimed: events.length, processed, failed };
+  const { data: approvalResult, error: approvalError } = await db().rpc(
+    "nexora_execute_approved_ai_proposals",
+    { p_limit: 10 },
+  );
+  if (approvalError) {
+    console.error("[ai-worker] approved proposal execution failed", approvalError.message);
+    throw new Error("Could not process manager-approved AI proposals.");
+  }
+
+  const approvals = {
+    processed: Number(approvalResult?.processed ?? 0),
+    executed: Number(approvalResult?.executed ?? 0),
+    cancelled: Number(approvalResult?.cancelled ?? 0),
+  };
+
+  return { claimed: events.length, processed, failed, approvals };
 }
