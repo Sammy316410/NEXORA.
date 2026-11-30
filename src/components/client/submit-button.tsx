@@ -13,6 +13,7 @@ export function SubmitButton({
   className,
   name,
   value,
+  disabled = false,
 }: {
   children: ReactNode;
   pendingText?: string;
@@ -21,10 +22,11 @@ export function SubmitButton({
   className?: string;
   name?: string;
   value?: string;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" name={name} value={value} disabled={pending} className={buttonClass(variant, size, className)}>
+    <button type="submit" name={name} value={value} disabled={pending || disabled} className={buttonClass(variant, size, className)}>
       {pending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
       {pending && pendingText ? pendingText : children}
     </button>
