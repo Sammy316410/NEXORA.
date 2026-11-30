@@ -83,8 +83,11 @@ export function evaluateAutomationPolicy(
   }
 
   if (APPROVAL_ACTIONS.has(action)) {
-    if (action === "send_guest_message" && context.approvedTemplate && context.managerApproved) {
-      return { decision: "automatic", reason: "A manager approved this message and its hotel-approved template." };
+    if (action === "send_guest_message") {
+      if (context.approvedTemplate && context.managerApproved) {
+        return { decision: "automatic", reason: "A manager approved this message and its hotel-approved template." };
+      }
+      return { decision: "approval_required", reason: "Guest messages require both manager approval and a hotel-approved template." };
     }
     if (context.managerApproved) {
       return { decision: "automatic", reason: "A manager approved this exact action; the normal server action must still recheck permissions and business rules." };
