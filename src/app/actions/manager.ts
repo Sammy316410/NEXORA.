@@ -129,8 +129,8 @@ export async function roomStatusAction(roomId: string, formData: FormData): Prom
 
 export async function checkInAction(reservationId: string): Promise<ActionResult> {
   return attempt(async () => {
-    await requireManager();
-    const res = await checkIn(reservationId);
+    const manager = await requireManager();
+    const res = await checkIn(reservationId, manager.user_id ?? undefined);
     refresh();
     return { ok: true, message: `${res.guest.first_name} is checked in to Room ${res.room.number}.` };
   });

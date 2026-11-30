@@ -203,6 +203,9 @@ function checkoutInstant(hotel: Pick<Hotel, "check_out_time" | "timezone">, chec
 export async function issueGuestAccess(reservationId: string): Promise<{ token: string; code: string }> {
   const res = await getReservation(reservationId);
   if (!res) throw new EngineError("Reservation not found.", "not_found");
+  if (!["confirmed", "checked_in"].includes(res.status)) {
+    throw new EngineError("Guest access can only be issued for a confirmed or checked-in reservation.", "conflict");
+  }
   const { data: hotel } = await db().from("hotels").select("check_out_time, timezone").eq("id", res.hotel_id).single();
   const token = randomBytes(18).toString("base64url");
   const code = String(randomInt(100000, 1000000));
@@ -227,13 +230,38 @@ export async function revokeGuestAccess(reservationId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function checkIn(reservationId: string): Promise<ReservationView> {
+export async function checkIn(reservationId: string, actorUserId?: string): Promise<ReservationView> {
   const res = await getReservation(reservationId);
   if (!res) throw new EngineError("Reservation not found.", "not_found");
   if (res.status !== "confirmed") throw new EngineError("Only a confirmed reservation can be checked in.", "conflict");
-  await db().from("reservations").update({ status: "checked_in" }).eq("id", res.id);
-  await db().from("rooms").update({ status: "occupied", status_note: null, updated_at: new Date().toISOString() }).eq("id", res.room_id);
-  if (!res.access_token || res.access_revoked_at) await issueGuestAccess(res.id);
+
+  const { data: hotel, error: hotelError } = await db()
+    .from("hotels")
+    .select("check_out_time, timezone")
+    .eq("id", res.hotel_id)
+    .single();
+  if (hotelError || !hotel) throw new EngineError("Could not load the hotel's checkout settings.", "invalid");
+
+  const token = randomBytes(18).toString("base64url");
+  const code = String(randomInt(100000, 1000000));
+  const expiresAt = checkoutInstant(hotel, res.check_out);
+  const { data, error } = await db().rpc("nexora_check_in_reservation", {
+    p_reservation_id: res.id,
+    p_user_id: actorUserId ?? null,
+    p_access_token: token,
+    p_access_code: code,
+    p_access_expires_at: expiresAt,
+  });
+  if (error || data !== true) {
+    const message = error?.message ?? "The room or reservation changed before check-in.";
+    throw new EngineError(
+      /room is not available|room is not ready/i.test(message)
+        ? "This room is not ready for check-in. It must be marked Available first."
+        : "Could not check in this guest. Refresh the reservation and try again.",
+      "conflict",
+    );
+  }
+
   announceHotel(res.hotel_id, "reservation", { room: res.room.number, status: "checked_in" });
   return (await getReservation(res.id))!;
 }

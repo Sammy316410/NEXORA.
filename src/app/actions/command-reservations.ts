@@ -36,17 +36,7 @@ function refreshCommand() {
 export async function commandCheckInAction(reservationId: string): Promise<ActionResult> {
   return attempt(async () => {
     const { access, reservation, hotelId } = await authorisedReservation(reservationId);
-    const updated = await checkIn(reservationId);
-    await writeAuditEvent({
-      organizationId: access.organizationId,
-      hotelId,
-      actorUserId: access.userId,
-      actorType: "user",
-      action: "reservation.check_in",
-      resourceType: "reservation",
-      resourceId: reservationId,
-      metadata: { bookingRef: reservation.booking_ref },
-    });
+    const updated = await checkIn(reservationId, access.userId);
     refreshCommand();
     return { ok: true, message: `${updated.guest.first_name} is checked in to Room ${updated.room.number}.` };
   });
