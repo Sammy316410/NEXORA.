@@ -25,11 +25,17 @@ async function commandContext(requestId: string) {
 
   const request = await getRequest(requestId);
   if (!request || request.hotel_id !== hotelId) throw new EngineError("Request not found in this property.", "not_found");
-  if (hotelRole === "department_manager" && !["owner", "admin", "executive", "property_manager"].includes(orgRole) &&
-      request.department_id !== access.departmentId) {
-    throw new EngineError("Department managers can only manage requests for their own department.", "forbidden");
+  let departmentId: string | null = null;
+  if (hotelRole === "department_manager" && !["owner", "admin", "executive", "property_manager"].includes(orgRole)) {
+    const { data: profile, error } = await db().from("staff").select("department_id")
+      .eq("hotel_id", hotelId).eq("user_id", access.userId).maybeSingle();
+    if (error || !profile?.department_id) throw new EngineError("Your department assignment could not be verified.", "forbidden");
+    departmentId = profile.department_id;
+    if (request.department_id !== departmentId) {
+      throw new EngineError("Department managers can only manage requests for their own department.", "forbidden");
+    }
   }
-  return { access, request, hotelId, actor: { type: "manager" as const, id: access.userId, name: "NEXORA COMMAND" } };
+  return { access, request, hotelId, departmentId, actor: { type: "manager" as const, id: access.userId, name: "NEXORA COMMAND" } };
 }
 
 function refresh() {
@@ -41,12 +47,12 @@ function refresh() {
 export async function commandAssignRequestAction(requestId: string, staffId: string): Promise<ActionResult> {
   return attempt(async () => {
     if (!staffId) throw new EngineError("Choose a staff member.", "invalid");
-    const { access, request, hotelId, actor } = await commandContext(requestId);
+    const { access, request, hotelId, departmentId, actor } = await commandContext(requestId);
     const { data: staff, error } = await db().from("staff")
       .select("id, full_name, hotel_id, department_id")
       .eq("id", staffId).eq("hotel_id", hotelId).maybeSingle();
     if (error || !staff) throw new EngineError("That staff member is not assigned to this property.", "forbidden");
-    if (access.hotelRole === "department_manager" && staff.department_id !== access.departmentId) {
+    if (departmentId && staff.department_id !== departmentId) {
       throw new EngineError("You can only assign requests to staff in your department.", "forbidden");
     }
     const updated = await assignRequest(requestId, staffId, actor);
