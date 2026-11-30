@@ -6,7 +6,7 @@ import { getHotel } from "@/lib/hotel";
 import { db } from "@/lib/db";
 import { listRequests } from "@/lib/requests";
 import { dayStart } from "@/lib/stats";
-import { dueState, OPEN_STATUSES } from "@/lib/sla";
+import { dueState, OPEN_STATUSES, waitingMinutes } from "@/lib/sla";
 import { departmentName, PRIORITY_RANK, SOURCE_LABEL, STATUS_LABEL } from "@/lib/labels";
 import { currentTime, fmtTime, firstName } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -54,6 +54,10 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const now = currentTime();
   if (sp.dept) rows = rows.filter((r) => r.department_id === sp.dept);
   if (sp.flag === "overdue") rows = rows.filter((r) => dueState(r, now).kind === "overdue");
+  if (sp.flag === "unassigned") rows = rows.filter((r) => r.status === "pending" && !r.assignee_id);
+  if (sp.flag === "waiting") rows = rows.filter((r) => waitingMinutes(r, now) !== null);
+  if (sp.flag === "follow_up") rows = rows.filter((r) => r.follow_up);
+  if (sp.flag === "urgent") rows = rows.filter((r) => r.priority === "urgent" && OPEN_STATUSES.includes(r.status));
   if (sp.q) {
     const q = sp.q.trim().toLowerCase();
     rows = rows.filter((r) =>
@@ -104,6 +108,20 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         >
           Overdue only
         </Link>
+        {([
+          ["unassigned", "Unassigned"],
+          ["waiting", "Waiting 5+ min"],
+          ["follow_up", "Needs follow-up"],
+          ["urgent", "Urgent"],
+        ] as const).map(([flag, label]) => (
+          <Link
+            key={flag}
+            href={href(sp, { flag: sp.flag === flag ? undefined : flag, r: undefined })}
+            className={cn("rounded-full border px-3 py-1.5 font-medium", sp.flag === flag ? "border-ink bg-ink text-white" : "border-line bg-surface")}
+          >
+            {label}
+          </Link>
+        ))}
         {sp.q ? (
           <Link href={href(sp, { q: undefined })} className="rounded-full border border-line bg-surface px-3 py-1.5 font-medium text-muted">
             Clear search ×
