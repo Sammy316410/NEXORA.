@@ -191,15 +191,51 @@ export function guestLink(token: string): string {
   return `${base}/g/${token}`;
 }
 
-function checkoutInstant(hotel: Pick<Hotel, "check_out_time">, checkOut: string): string {
-  // Hotels in this MVP are in Africa/Lagos (UTC+1, no daylight saving).
-  return new Date(`${checkOut}T${hotel.check_out_time || "12:00"}:00+01:00`).toISOString();
+function checkoutInstant(hotel: Pick<Hotel, "check_out_time" | "timezone">, checkOut: string): string {
+  const time = hotel.check_out_time || "12:00";
+  const [year, month, day] = checkOut.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  if (![year, month, day, hour, minute].every(Number.isFinite)) {
+    throw new EngineError("The hotel's checkout date or time is invalid.", "invalid");
+  }
+
+  // Interpret the hotel's local wall-clock checkout time in its IANA timezone.
+  // Iterative offset correction handles standard and daylight-saving offsets.
+  const targetUtc = Date.UTC(year, month - 1, day, hour, minute);
+  let guess = targetUtc;
+  try {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: hotel.timezone || "Africa/Lagos",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const parts = Object.fromEntries(
+        formatter.formatToParts(new Date(guess))
+          .filter((part) => part.type !== "literal")
+          .map((part) => [part.type, Number(part.value)]),
+      ) as Record<string, number>;
+      const representedUtc = Date.UTC(
+        parts.year, parts.month - 1, parts.day, parts.hour, parts.minute,
+      );
+      const correction = targetUtc - representedUtc;
+      guess += correction;
+      if (correction === 0) break;
+    }
+  } catch {
+    throw new EngineError("The hotel's timezone is invalid.", "invalid");
+  }
+  return new Date(guess).toISOString();
 }
 
 export async function issueGuestAccess(reservationId: string): Promise<{ token: string; code: string }> {
   const res = await getReservation(reservationId);
   if (!res) throw new EngineError("Reservation not found.", "not_found");
-  const { data: hotel } = await db().from("hotels").select("check_out_time").eq("id", res.hotel_id).single();
+  const { data: hotel } = await db().from("hotels").select("check_out_time, timezone").eq("id", res.hotel_id).single();
   const token = randomBytes(18).toString("base64url");
   const code = String(randomInt(100000, 1000000));
   const { error } = await db()
@@ -207,7 +243,7 @@ export async function issueGuestAccess(reservationId: string): Promise<{ token: 
     .update({
       access_token: token,
       access_code: code,
-      access_expires_at: checkoutInstant(hotel ?? { check_out_time: "12:00" }, res.check_out),
+      access_expires_at: checkoutInstant(hotel ?? { check_out_time: "12:00", timezone: "Africa/Lagos" }, res.check_out),
       access_revoked_at: null,
     })
     .eq("id", reservationId);
