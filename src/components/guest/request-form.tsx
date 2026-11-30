@@ -134,7 +134,7 @@ export function RequestForm({
                 Track that request
               </Link>
             ) : null}
-            <button type="submit" name="force" value="1" className="rounded-xl border border-line-strong bg-surface px-4 py-2.5 font-medium">
+            <button type="submit" name="force" value="1" disabled={offline} className="rounded-xl border border-line-strong bg-surface px-4 py-2.5 font-medium disabled:pointer-events-none disabled:opacity-50">
               Send another anyway
             </button>
           </div>
@@ -145,13 +145,13 @@ export function RequestForm({
 
       {offline ? (
         <p className="flex items-center gap-2 text-sm text-progress">
-          <WifiOff className="size-4" aria-hidden="true" /> You&apos;re offline. We&apos;ll send it when you&apos;re back.
+          <WifiOff className="size-4" aria-hidden="true" /> You&apos;re offline. Reconnect to send this request.
         </p>
       ) : null}
 
       <div className={cn("fixed inset-x-0 bottom-16 z-20 mx-auto max-w-[480px] border-t border-line bg-hotel-canvas/95 px-4 pt-3 pb-3 backdrop-blur")}>
         <p className="mb-2 text-center text-[13px] text-muted">Usually within {service.resolutionTargetMin} minutes</p>
-        <SubmitButton variant="hotel" size="xl" className="w-full" pendingText="Sending…">
+        <SubmitButton variant="hotel" size="xl" className="w-full" pendingText="Sending…" disabled={offline}>
           Send request
         </SubmitButton>
       </div>
