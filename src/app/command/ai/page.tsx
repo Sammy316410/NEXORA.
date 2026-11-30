@@ -81,7 +81,7 @@ export default async function CommandAIPage() {
             <LockKeyhole className="size-5 text-muted" aria-hidden="true" />
             <h2 className="font-display text-xl font-bold">Automation permissions</h2>
           </div>
-          <p className="mt-1 text-sm text-muted">AI is deliberately limited to approved workflows. Every action still passes through the hotel's authenticated server-side permissions.</p>
+          <p className="mt-1 text-sm text-muted">AI is deliberately limited to approved workflows. Every action still passes through the hotel&apos;s authenticated server-side permissions.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {controls.map((item) => (
               <article key={item.title} className="rounded-2xl border border-line bg-surface p-5">
