@@ -5,7 +5,7 @@ import { ArrowLeft, BedDouble, Building2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { getHotelAccess } from "@/lib/tenant-access";
 import type { Hotel, Room } from "@/lib/types";
-import { commandRoomStatusAction } from "@/app/actions/command-rooms";
+import { commandCreateRoomAction, commandRoomStatusAction } from "@/app/actions/command-rooms";
 
 export const metadata = { title: "Rooms | NEXORA COMMAND" };
 
@@ -24,6 +24,7 @@ export default async function CommandRoomsPage() {
   if (!access) redirect("/portfolio");
   const canViewRooms = ["owner", "admin", "executive", "property_manager"].includes(access.organizationRole ?? "") || access.hotelRole === "hotel_manager";
   if (!canViewRooms) redirect("/staff");
+  const canManageRooms = canViewRooms;
 
   const [{ data: hotelRow, error: hotelError }, { data: roomRows, error: roomError }] = await Promise.all([
     db().from("hotels").select("*").eq("id", hotelId).eq("organization_id", access.organizationId).maybeSingle(),
@@ -58,6 +59,32 @@ export default async function CommandRoomsPage() {
 
         {roomError ? (
           <p role="alert" className="mt-6 rounded-xl border border-line bg-surface p-4 text-sm text-muted">Room data could not be loaded. Please check the database connection.</p>
+        ) : null}
+
+        {canManageRooms ? (
+          <section className="mt-6 rounded-2xl border border-line bg-surface p-5">
+            <h2 className="font-display text-lg font-bold">Add a room</h2>
+            <p className="mt-1 text-sm text-muted">Register rooms for this property. New rooms start as available.</p>
+            <form action={async (formData: FormData) => {
+              "use server";
+              const result = await commandCreateRoomAction(formData);
+              if (!result.ok) throw new Error(result.error);
+            }} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="grid gap-1 text-xs font-semibold text-muted">Room number
+                <input required name="number" maxLength={12} placeholder="e.g. 101" className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Floor
+                <input required name="floor" type="number" min="0" max="100" defaultValue="1" className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Room type
+                <input required name="roomType" maxLength={60} placeholder="Standard Queen" className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-muted">Nightly rate · {hotel.currency}
+                <input required name="rate" type="number" min="1" step="1" placeholder="65000" className="h-11 rounded-xl border border-line bg-canvas px-3 text-sm text-ink" />
+              </label>
+              <button type="submit" className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white sm:col-span-2 lg:col-span-4">Add room</button>
+            </form>
+          </section>
         ) : null}
 
         <section className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -70,3 +70,72 @@ export async function commandRoomStatusAction(roomId: string, formData: FormData
     return { ok: true, message: `Room ${updated.number} is now ${status.replaceAll("_", " ")}.` };
   });
 }
+
+export async function commandCreateRoomAction(formData: FormData): Promise<ActionResult> {
+  return attempt(async () => {
+    const cookieStore = await cookies();
+    const hotelId = cookieStore.get("nexora_active_hotel")?.value;
+    if (!hotelId) throw new Error("Select a property before adding a room.");
+
+    const access = await getHotelAccess(hotelId);
+    if (!access) throw new Error("Your property access could not be verified.");
+    const allowed = MANAGE_ROOMS.includes(access.organizationRole ?? "") || access.hotelRole === "hotel_manager";
+    if (!allowed) throw new Error("You do not have permission to add rooms.");
+
+    const number = String(formData.get("number") ?? "").trim().toUpperCase();
+    const floor = Number(formData.get("floor"));
+    const roomType = String(formData.get("roomType") ?? "").trim();
+    const rate = Number(formData.get("rate"));
+
+    if (!/^[A-Z0-9][A-Z0-9-]{0,11}$/.test(number)) {
+      throw new Error("Use a room number with up to 12 letters, numbers or hyphens.");
+    }
+    if (!Number.isInteger(floor) || floor < 0 || floor > 100) {
+      throw new Error("Enter a valid floor number from 0 to 100.");
+    }
+    if (roomType.length < 2 || roomType.length > 60) {
+      throw new Error("Enter a room type between 2 and 60 characters.");
+    }
+    if (!Number.isSafeInteger(rate) || rate < 1 || rate > 1_000_000_000) {
+      throw new Error("Enter a valid nightly room rate.");
+    }
+
+    const { data: existing, error: lookupError } = await db()
+      .from("rooms")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .ilike("number", number)
+      .maybeSingle();
+    if (lookupError) throw new Error("Could not check whether that room number is already in use.");
+    if (existing) throw new Error("That room number already exists in this hotel.");
+
+    const { data: room, error } = await db()
+      .from("rooms")
+      .insert({
+        hotel_id: hotelId,
+        number,
+        floor,
+        room_type: roomType,
+        rate,
+        status: "available",
+      })
+      .select("id, number")
+      .single();
+    if (error || !room) throw new Error("Could not add the room. Please try again.");
+
+    await writeAuditEvent({
+      organizationId: access.organizationId,
+      hotelId,
+      actorUserId: access.userId,
+      actorType: "user",
+      action: "room.created",
+      resourceType: "room",
+      resourceId: room.id,
+      metadata: { roomNumber: room.number, floor, roomType, rate },
+    });
+
+    revalidatePath("/command");
+    revalidatePath("/command/rooms");
+    return { ok: true, message: `Room ${room.number} added.` };
+  });
+}
