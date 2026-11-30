@@ -68,7 +68,7 @@ export default async function CommandStaffPage() {
             <Users className="size-5 text-muted" aria-hidden="true" />
             <div>
               <h2 className="font-display text-lg font-bold">Property workforce</h2>
-              <p className="text-xs text-muted">A staff member's account is not duplicated when management accesses multiple properties.</p>
+              <p className="text-xs text-muted">A staff member&apos;s account is not duplicated when management accesses multiple properties.</p>
             </div>
           </div>
           {staff.length ? (
