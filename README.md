@@ -1,25 +1,37 @@
 # NEXORA
 
-NEXORA is a smart hospitality management platform that connects hotel operations, guest services and staff through one shared system. Every guest request becomes one record that moves **Pending → Assigned → In progress → Completed**, and the guest portal, the staff app and the manager dashboard all show it live. Guests can also order room service and pay for it, or pay their bill, from their phone (test mode only during the hackathon).
+NEXORA is an AI-assisted hospitality operating system, launching with **hotels first**. It brings property owners, executives, managers, hotel teams and guests into one accountable platform—with one login for people who manage multiple properties.
 
-Built for the **Workpeg Hospitality Hackathon** (Lagos, 13–14 Nov 2026). Product and design brief: [NEXORA — Product & Design Brief](https://claude.ai/artifact/NHhh9RHwainzQuHCpVaxG5).
+The product is organised around four connected surfaces:
+
+- **NEXORA COMMAND** — the owner and management workspace for properties, rooms, reservations, workforce, guest requests, payments, reporting and operational oversight.
+- **NEXORA WORKFORCE** — role-scoped staff access for shifts, assignments, task status and work history.
+- **NEXORA GUEST** — guest booking and stay access, digital check-in/out, service requests, bills and payment journeys.
+- **NEXORA AI CORE** — controlled operational intelligence and event-driven proposals. Actions with operational impact require the appropriate approval; payments, refunds and permission changes are not autonomous AI actions.
+
+A hotel can operate independently from a single owner account. When that owner adds another hotel, both properties can sit under the same organisation and be switched from one portfolio. Organisation membership and hotel-level roles remain separate, so visibility does not automatically grant operational permissions.
+
+The initial release is web-first. Sandbox payment flows are for testing; live payment credentials and settlement are kept separate. Restaurants, bars, clubs and other hospitality businesses are planned as later product expansions, not part of the initial hotel launch.
 
 ## Live links
 
 | What | Link |
 | --- | --- |
-| Landing page | https://nexora-olive-kappa.vercel.app |
-| Demo launcher: the Room 204 QR code, one-tap staff profiles and **Reset demo** | https://nexora-olive-kappa.vercel.app/demo |
-| Health check: database, AI mode and which Workpeg features are on | https://nexora-olive-kappa.vercel.app/api/health |
+| Current product/demo domain | https://nextpeg.xyz |
+| Legacy hackathon demo | https://nexora-olive-kappa.vercel.app |
+| Legacy demo launcher | https://nexora-olive-kappa.vercel.app/demo |
+| Health check | https://nextpeg.xyz/api/health |
 
-A printable Room 204 card with the demo QR code is in [`docs/room-card.pdf`](docs/room-card.pdf).
+The original Room 204 demo assets remain in [`docs/room-card.pdf`](docs/room-card.pdf) as legacy demonstration material.
 
 | Surface | Who | Where |
 | --- | --- | --- |
-| Guest portal (mobile web, hotel-branded) | Guests, from a room QR code or a link | `/g/<token>`, then `/guest` |
-| Staff app (mobile, one-handed) | Housekeeping, maintenance, room service | the Expo app in `mobile/`, or `/staff` in a phone browser |
-| Manager dashboard (desktop) | Front desk and managers | `/dashboard` |
-| Demo launcher | Judges and the team | `/demo` (when `NEXORA_DEMO_MODE=true`) |
+| Public site and account access | Visitors, owners and invited team members | `/`, `/login`, `/register`, `/onboarding` |
+| NEXORA COMMAND | Owners, executives and authorised hotel managers | `/portfolio`, `/command` |
+| NEXORA WORKFORCE | Hotel staff and department managers | `/staff`, `/dashboard`, mobile API |
+| NEXORA GUEST | Guests with a valid reservation or stay link | `/g/<token>`, `/guest` |
+| NEXORA AI CORE | Authorised managers and approvers | `/command/ai`, `/command/ai/approvals` |
+| Platform control | Explicitly provisioned NEXORA platform operators | `/platform`, `/platform/audit` |
 
 ## Demo script (3 devices)
 
