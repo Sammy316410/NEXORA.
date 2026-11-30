@@ -230,3 +230,22 @@ npm run test:payments  # no dev server needed: checkout, failures, transfers, re
 - [ ] Payments work with no setup (sandbox). To also show Paystack test mode: create a Paystack account, copy the **test** secret key into `PAYSTACK_SECRET_KEY`, set `PAYMENT_PROVIDER=paystack`, and set the webhook URL. Do not set `PAYMENTS_ALLOW_LIVE`.
 - [ ] Frame NEXORA against the day-1 challenge you choose (guest experience or operations).
 - [ ] Rehearse the four-minute demo. Keep a hotspot and a recorded backup.
+
+
+## NEXORA COMMAND and AI CORE (multi-tenant foundation)
+
+The current rebuild adds an organisation and property membership layer on top of the existing hotel records. A single owner or executive login can switch between hotels in the same organisation; each property still has its own operational access rules. A single independent hotel follows the same onboarding flow without requiring a group setup.
+
+- **COMMAND** is the management surface for the active hotel: rooms, reservations, workforce, payments, guest requests and AI CORE.
+- **Portfolio** lists only hotels the signed-in user is authorised to access.
+- **Invitations** provision organisation or property memberships; staff access remains property-scoped.
+- **AI CORE** separates read-only analysis from actions requiring manager approval. Payments, refunds, permission changes and tenant settings are outside AI authority.
+- **AI approval inbox** records a manager's approval or rejection. The first executor is deliberately narrow: it can apply only an explicitly approved request-priority escalation, and only if the request is still active and its priority has not changed since the proposal. Other approved action types are not executed.
+
+### AI worker deployment
+
+The worker endpoint is `GET /api/cron/ai-worker`. It requires an `Authorization: Bearer <CRON_SECRET>` header and is scheduled by Vercel Cron. Set a long random `CRON_SECRET` in the Vercel project environment for the deployment environment, and keep it out of source control. The same variable is used locally if testing the route.
+
+The worker requires the migrations under `supabase/migrations/` to be applied before it can claim events or execute approved proposals. Apply and verify migrations in a non-production Supabase project first. Do not apply them to a live database until a backup and migration review are complete.
+
+The worker currently handles only `guest_request.created` events. It re-reads the request and hotel from the database, checks tenant ownership, analyses the request and creates a pending manager proposal when confidence and policy checks permit. Manager approval is required before the narrowly scoped priority executor can act. No payment, refund, guest messaging, check-in/out, room-status or staff-permission automation is enabled.
