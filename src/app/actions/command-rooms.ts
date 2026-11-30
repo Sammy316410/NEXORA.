@@ -35,18 +35,16 @@ export async function commandRoomStatusAction(roomId: string, formData: FormData
       .maybeSingle();
     if (roomError || !room) throw new Error("That room does not belong to the selected property.");
 
-    if (status === "available") {
-      const { data: stay, error: stayError } = await db()
-        .from("reservations")
-        .select("id")
-        .eq("hotel_id", hotelId)
-        .eq("room_id", roomId)
-        .eq("status", "checked_in")
-        .limit(1)
-        .maybeSingle();
-      if (stayError) throw new Error("Could not verify whether the room has an active guest.");
-      if (stay) throw new Error("This room has a checked-in guest. Check the guest out before marking it available.");
-    }
+    const { data: stay, error: stayError } = await db()
+      .from("reservations")
+      .select("id")
+      .eq("hotel_id", hotelId)
+      .eq("room_id", roomId)
+      .eq("status", "checked_in")
+      .limit(1)
+      .maybeSingle();
+    if (stayError) throw new Error("Could not verify whether the room has an active guest.");
+    if (stay) throw new Error("This room has a checked-in guest. Complete checkout before changing its room status.");
 
     const updated = await setRoomStatus(roomId, status, {
       type: "manager",
