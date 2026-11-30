@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Building2, MapPin, ArrowRight, ShieldCheck } from "lucide-react";
 import { getAccessibleHotels, getOrganizationAccess } from "@/lib/tenant-access";
 import { selectHotel } from "@/app/actions/tenant";
+import { signOut } from "@/app/actions/staff";
 
 export const metadata = { title: "Hotel portfolio | NEXORA" };
 
@@ -21,9 +22,9 @@ export default async function PortfolioPage() {
               Properties connected to your account. Organisation leaders can manage a group of hotels with one login.
             </p>
           </div>
-          <Link href="/login" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface">
-            Sign in
-          </Link>
+          <form action={signOut}>
+            <button type="submit" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface">Sign out</button>
+          </form>
         </header>
 
         <section className="mt-8">
@@ -79,8 +80,8 @@ export default async function PortfolioPage() {
               <p className="mx-auto mt-2 max-w-md text-sm text-muted">
                 Sign in with an account that has an organisation or hotel membership to see its properties here.
               </p>
-              <Link href="/login" className="mt-5 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">
-                Go to sign in <ArrowRight className="size-4" aria-hidden="true" />
+              <Link href="/onboarding" className="mt-5 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">
+                Set up a hotel <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
           )}
