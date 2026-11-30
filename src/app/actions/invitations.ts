@@ -5,7 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { supabaseServer } from "@/lib/supabase/server";
-import { getHotelAccess, getOrganizationAccess, writeAuditEvent } from "@/lib/tenant-access";
+import { getHotelAccess, getOrganizationAccess } from "@/lib/tenant-access";
 
 const organizationRoles = ["admin", "executive", "finance_admin", "auditor", "property_manager"] as const;
 const hotelRoles = ["hotel_manager", "department_manager", "receptionist", "housekeeping", "maintenance", "service_staff", "finance_staff"] as const;
@@ -50,27 +50,16 @@ export async function createTenantInvitation(formData: FormData): Promise<void> 
   }
 
   const token = randomBytes(32).toString("hex");
-  const { error } = await db().from("tenant_invitations").insert({
-    organization_id: organizationId,
-    hotel_id: hotelId || null,
-    email,
-    scope,
-    role,
-    token_hash: hashToken(token),
-    invited_by: user.id,
-    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  const { error } = await db().rpc("nexora_create_tenant_invitation", {
+    p_organization_id: organizationId,
+    p_hotel_id: hotelId || null,
+    p_email: email,
+    p_scope: scope,
+    p_role: role,
+    p_token_hash: hashToken(token),
+    p_invited_by: user.id,
   });
-  if (error) throw new Error("Could not create invitation.");
-
-  await writeAuditEvent({
-    organizationId,
-    hotelId: hotelId || null,
-    actorUserId: user.id,
-    actorType: "user",
-    action: "tenant.invitation.created",
-    resourceType: "tenant_invitation",
-    metadata: { email, scope, role },
-  });
+  if (error) throw new Error("Could not create invitation. Please check the selected property and your permissions.");
 
   // The token is shown once to the inviter. Only its SHA-256 hash is stored.
   redirect("/command/invitations?link=" + encodeURIComponent(token));
