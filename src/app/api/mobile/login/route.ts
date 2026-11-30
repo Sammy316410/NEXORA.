@@ -1,11 +1,13 @@
 import { db } from "@/lib/db";
+import { demoModeEnabled } from "@/lib/demo";
 import { getHotel } from "@/lib/hotel";
 import { mobile, MobileAuthError, publicAuth, staffForUser } from "@/lib/mobile-auth";
 import type { Staff } from "@/lib/types";
 
 // POST { email, password }  -> session tokens and the staff profile.
 // POST { refreshToken }     -> fresh tokens (access tokens last about an hour).
-// POST { demo: "amaka" }    -> demo mode only (NEXORA_DEMO_MODE=true): one tap opens
+// POST { demo: "amaka" }    -> demo mode only (demoModeEnabled(): NEXORA_DEMO_MODE=true, and in
+//                              production also NEXORA_ALLOW_DEMO_IN_PRODUCTION=true): one tap opens
 //                              the app as a seeded staff member, like /auth/demo on the web.
 export async function POST(req: Request) {
   return mobile(async () => {
@@ -16,7 +18,7 @@ export async function POST(req: Request) {
     if (body.refreshToken) {
       result = await auth.refreshSession({ refresh_token: body.refreshToken });
     } else if (body.demo) {
-      if (process.env.NEXORA_DEMO_MODE !== "true") throw new MobileAuthError("Demo sign-in is switched off.", 403);
+      if (!demoModeEnabled()) throw new MobileAuthError("Demo sign-in is switched off.", 403);
       const who = body.demo.toLowerCase().replace(/[^a-z]/g, "");
       const { data } = await db().from("staff").select("*").eq("email", `${who}@ambercoast.demo`).maybeSingle();
       const staff = data as Staff | null;

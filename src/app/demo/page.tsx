@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import QRCode from "qrcode";
 import { ArrowRight, LayoutDashboard, QrCode, Smartphone } from "lucide-react";
 import { db } from "@/lib/db";
+import { demoModeEnabled } from "@/lib/demo";
 import { guestLink, getHotel } from "@/lib/hotel";
 import { resetDemoAction } from "@/app/actions/manager";
 import { NexoraLogo } from "@/components/brand";
@@ -14,7 +15,7 @@ export const metadata = { title: "Live demo" };
 
 export default async function LauncherPage() {
   await connection(); // always render per request: the QR code points at live data
-  const demo = process.env.NEXORA_DEMO_MODE === "true";
+  const demo = demoModeEnabled();
 
   if (!demo) {
     return (

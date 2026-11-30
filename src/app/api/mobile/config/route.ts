@@ -1,3 +1,4 @@
+import { demoModeEnabled } from "@/lib/demo";
 import { getHotel } from "@/lib/hotel";
 import { workpegConfig } from "@/lib/workpeg";
 import { mobile } from "@/lib/mobile-auth";
@@ -8,7 +9,7 @@ export async function GET() {
     const hotel = await getHotel();
     return {
       hotel: { name: hotel.name, shortName: hotel.short_name },
-      demo: process.env.NEXORA_DEMO_MODE === "true",
+      demo: demoModeEnabled(),
       workpegSignIn: workpegConfig().signInEnabled,
     };
   });
