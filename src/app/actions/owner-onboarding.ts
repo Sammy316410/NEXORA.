@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { supabaseServer } from "@/lib/supabase/server";
 import { getAccessibleHotels, getOrganizationAccess } from "@/lib/tenant-access";
+import { DEPARTMENTS, SERVICES } from "@/lib/seed/catalog";
 
 const allowedCurrencies = new Set(["NGN", "USD", "GBP", "EUR", "CAD", "GHS", "KES", "ZAR"]);
 
@@ -64,7 +65,7 @@ export async function completeOwnerOnboarding(formData: FormData): Promise<void>
   const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
   const organizationSlug = `${slugPart(organizationName)}-${suffix}`;
   const hotelSlug = `${slugPart(hotelName)}-${suffix}`;
-  const { data, error } = await db().rpc("nexora_create_organization_with_hotel", {
+  const { data, error } = await db().rpc("nexora_create_organization_with_hotel_v2", {
     p_user_id: user.id,
     p_organization_name: organizationName,
     p_organization_slug: organizationSlug,
@@ -74,6 +75,8 @@ export async function completeOwnerOnboarding(formData: FormData): Promise<void>
     p_address: address || null,
     p_timezone: timezone,
     p_currency: currency,
+    p_departments: DEPARTMENTS,
+    p_services: SERVICES,
   });
   if (error || !data?.[0]?.hotel_id) {
     throw new Error("We couldn't create your hotel workspace. Please try again.");
@@ -104,7 +107,7 @@ export async function addHotelToOrganization(formData: FormData): Promise<void> 
   if (!access || !["owner", "admin"].includes(access.role)) redirect("/portfolio");
 
   const slug = `${slugPart(hotelName)}-${randomUUID().replace(/-/g, "").slice(0, 10)}`;
-  const { data: hotelId, error } = await db().rpc("nexora_add_hotel_to_organization", {
+  const { data: hotelId, error } = await db().rpc("nexora_add_hotel_to_organization_v2", {
     p_user_id: user.id,
     p_organization_id: organizationId,
     p_hotel_name: hotelName,
@@ -113,6 +116,8 @@ export async function addHotelToOrganization(formData: FormData): Promise<void> 
     p_address: address || null,
     p_timezone: timezone,
     p_currency: currency,
+    p_departments: DEPARTMENTS,
+    p_services: SERVICES,
   });
   if (error || !hotelId) throw new Error("We couldn't add this property. Please try again.");
 
