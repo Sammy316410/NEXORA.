@@ -1,21 +1,11 @@
-import { timingSafeEqual } from "node:crypto";
+import { isCronAuthorized } from "@/lib/ai/cron-auth";
 import { runAiAutomationWorker } from "@/lib/ai/worker";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-function authorised(request: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const supplied = request.headers.get("authorization") ?? "";
-  const expected = `Bearer ${secret}`;
-  const left = Buffer.from(supplied);
-  const right = Buffer.from(expected);
-  return left.length === right.length && timingSafeEqual(left, right);
-}
-
 export async function GET(request: Request) {
-  if (!authorised(request)) {
+  if (!isCronAuthorized(request.headers.get("authorization"))) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
