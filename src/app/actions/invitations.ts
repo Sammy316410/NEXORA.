@@ -106,6 +106,14 @@ export async function acceptTenantInvitation(formData: FormData): Promise<void> 
   } else {
     // The current Workforce profile is one hotel per staff identity. Do not
     // silently move an existing staff account to another property.
+    const { data: existingMembership, error: existingMembershipError } = await db()
+      .from("hotel_members")
+      .select("role")
+      .eq("hotel_id", invitation.hotel_id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (existingMembershipError) throw new Error("Could not verify the existing hotel membership.");
+
     const { data: existingStaff, error: staffLookupError } = await db()
       .from("staff")
       .select("id, hotel_id, user_id, role")
@@ -116,10 +124,11 @@ export async function acceptTenantInvitation(formData: FormData): Promise<void> 
       throw new Error("This staff account is already assigned to another hotel. Multi-property staff assignments will be enabled when Workforce supports them.");
     }
 
+    const legacyRole = invitation.role === "hotel_manager" || invitation.role === "department_manager"
+      ? "manager"
+      : invitation.role === "receptionist" ? "front_desk" : "staff";
+
     if (!existingStaff) {
-      const legacyRole = invitation.role === "hotel_manager" || invitation.role === "department_manager"
-        ? "manager"
-        : invitation.role === "receptionist" ? "front_desk" : "staff";
       const fullName = String(user.user_metadata?.full_name ?? user.email.split("@")[0] ?? "Team member");
       const { data: emailStaff, error: emailLookupError } = await db()
         .from("staff")
@@ -146,6 +155,11 @@ export async function acceptTenantInvitation(formData: FormData): Promise<void> 
         });
         if (createStaffError) throw new Error("Could not create the hotel staff profile.");
       }
+    } else if (!existingMembership) {
+      const { error: roleSyncError } = await db().from("staff")
+        .update({ role: legacyRole })
+        .eq("id", existingStaff.id);
+      if (roleSyncError) throw new Error("Could not apply the invited staff role.");
     }
 
     const { error: membershipError } = await db().from("hotel_members").upsert({
