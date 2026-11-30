@@ -244,7 +244,7 @@ The current rebuild adds an organisation and property membership layer on top of
 
 ### AI worker deployment
 
-The worker endpoint is `GET /api/cron/ai-worker`. It requires an `Authorization: Bearer <CRON_SECRET>` header and is scheduled by Vercel Cron. Set a long random `CRON_SECRET` in the Vercel project environment for the deployment environment, and keep it out of source control. The same variable is used locally if testing the route.
+The worker endpoint is `GET /api/cron/ai-worker`. It requires an `Authorization: Bearer <CRON_SECRET>` header and is scheduled once daily by Vercel Cron as a recovery sweep. New guest-request events also trigger an immediate background worker run after the guest response, so normal processing does not wait for the daily schedule. Set a long random `CRON_SECRET` in the Vercel project environment for the deployment environment, and keep it out of source control. The same variable is used locally if testing the route.
 
 The worker requires the migrations under `supabase/migrations/` to be applied before it can claim events or execute approved proposals. Apply and verify migrations in a non-production Supabase project first. Do not apply them to a live database until a backup and migration review are complete.
 
