@@ -117,7 +117,7 @@ export default async function CommandRequestsPage() {
                   {request.status !== "completed" && request.status !== "cancelled" ? (
                     <>
                       {priorityOrder.filter((priority) => priority !== request.priority && (priority === "urgent" || priority === "high")).map((priority) => (
-                        <ActionButton key={priority} action={commandPriorityAction.bind(null, request.id, priority)} variant="outline" size="sm">
+                        <ActionButton key={priority} action={commandPriorityAction.bind(null, request.id, priority)} variant="secondary" size="sm">
                           Set {priority}
                         </ActionButton>
                       ))}
