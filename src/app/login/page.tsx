@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getStaff, homeFor } from "@/lib/auth";
-import { getAccessibleHotels } from "@/lib/tenant-access";
+import { getAccessibleHotels, getPlatformAccess } from "@/lib/tenant-access";
 import { supabaseServer } from "@/lib/supabase/server";
 import { demoModeEnabled } from "@/lib/demo";
 import { workpegConfig } from "@/lib/workpeg";
@@ -19,7 +19,7 @@ const ERRORS: Record<string, string> = {
   workpeg_unreachable: "We couldn't reach Workpeg. Try again, or use email.",
   workpeg_failed: "Workpeg sign-in didn't complete. Please try again.",
   workpeg_state: "That sign-in link expired. Please start again.",
-  workpeg_not_linked: "Your Workpeg account isn't linked to Amber Coast Hotel yet. Ask your manager.",
+  workpeg_not_linked: "Your Workpeg account isn't linked to a NEXORA hotel team yet. Ask your organisation administrator.",
   demo_user: "That demo profile doesn't exist. Run the seed first.",
   confirm_email: "Check your email and confirm your address. Then sign in to finish setting up your hotel.",
 };
@@ -39,7 +39,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (user) {
-    const hotels = await getAccessibleHotels();
+    const [hotels, platformAccess] = await Promise.all([getAccessibleHotels(), getPlatformAccess()]);
+    if (platformAccess?.role === "super_admin") redirect("/platform");
+    if (platformAccess?.role === "support") redirect("/platform/audit");
     redirect(hotels.length ? "/portfolio" : "/onboarding");
   }
   const wp = workpegConfig();
@@ -56,7 +58,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             accounted for.
           </p>
           <p className="mt-4 max-w-md text-white/70">
-            Guests ask from their phone. The front desk assigns in one click. Staff start and finish on theirs. Everyone sees the same request, live.
+            One connected operating system for hotel owners, managers, staff and guests. Every property, team and service request stays accountable.
           </p>
         </div>
         <div className="grid max-w-md grid-cols-3 gap-3 text-sm">
@@ -76,7 +78,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <NexoraLogo />
           </div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight">Sign in to NEXORA</h1>
-          <p className="mt-1 text-sm text-muted">One account for your hotel team and every property you’re authorised to manage.</p>
+          <p className="mt-1 text-sm text-muted">One secure account for your organisation, properties and hotel team.
 
           {error && ERRORS[error] ? (
             <p role="alert" className="mt-5 rounded-xl bg-alert-bg px-3.5 py-2.5 text-sm text-alert">
