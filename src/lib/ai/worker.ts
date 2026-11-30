@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import type { Service } from "@/lib/types";
 import { classifyRequest } from "./index";
 import { evaluateAutomationPolicy } from "./policy";
+import { getPriorityEscalationSuggestion } from "./priority-proposal";
 
 type QueueEvent = {
   id: string;
@@ -85,29 +86,20 @@ async function processGuestRequestCreated(event: QueueEvent): Promise<void> {
 
   const analysisText = [request.title, request.note].filter(Boolean).join(". ").slice(0, 1000);
   const classification = await classifyRequest(analysisText, services, hotel.name);
-  const priorities = classification.items
-    .map((item) => item.priority)
-    .filter(isPriority);
-  if (classification.items.some((item) => item.confidence === "low") || priorities.length === 0) {
-    await finish(event.id, "processed", "Analysis completed; no sufficiently confident priority proposal.");
-    return;
-  }
-
-  const suggestedPriority = priorities.reduce((highest, current) =>
-    PRIORITY_RANK[current] > PRIORITY_RANK[highest] ? current : highest,
-  request.priority as Priority);
-
-  if (
-    !isPriority(request.priority) ||
-    PRIORITY_RANK[suggestedPriority] <= PRIORITY_RANK[request.priority]
-  ) {
-    await finish(event.id, "processed");
+  const suggestedPriority = getPriorityEscalationSuggestion(
+    request.service_id,
+    classification.items,
+    request.priority,
+  );
+  if (!suggestedPriority) {
+    await finish(event.id, "processed", "No confident escalation was proposed for this request's own service.");
     return;
   }
 
   const policy = evaluateAutomationPolicy("escalate_priority", {
     // This is verified tenant/resource ownership, not a human approval.
-    propertyAccessVerified: true,
+    propertyAccessVerified: false,
+    systemEventVerified: true,
     confidence: "high",
   });
   if (policy.decision !== "approval_required") {
