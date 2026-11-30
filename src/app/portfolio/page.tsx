@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { Building2, MapPin, ArrowRight, ShieldCheck } from "lucide-react";
+import { getAccessibleHotels } from "@/lib/tenant-access";
+
+export const metadata = { title: "Hotel portfolio | NEXORA" };
+
+export default async function PortfolioPage() {
+  const hotels = await getAccessibleHotels();
+
+  return (
+    <main className="min-h-dvh bg-canvas px-5 py-8 text-ink sm:px-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.2em] text-muted">NEXORA · COMMAND</p>
+            <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight">Hotel portfolio</h1>
+            <p className="mt-2 max-w-2xl text-sm text-muted">
+              Properties connected to your account. Organisation leaders can manage a group of hotels with one login.
+            </p>
+          </div>
+          <Link href="/login" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-surface">
+            Sign in
+          </Link>
+        </header>
+
+        <section className="mt-8">
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-bold">Your properties</h2>
+              <p className="mt-1 text-sm text-muted">{hotels.length} {hotels.length === 1 ? "hotel" : "hotels"} available to this account</p>
+            </div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted">
+              <ShieldCheck className="size-4" aria-hidden="true" /> Membership-scoped access
+            </span>
+          </div>
+
+          {hotels.length ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {hotels.map((hotel) => (
+                <article key={hotel.id} className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
+                  <div className="flex size-11 items-center justify-center rounded-xl bg-canvas">
+                    <Building2 className="size-5 text-muted" aria-hidden="true" />
+                  </div>
+                  <h3 className="mt-4 font-display text-lg font-bold">{hotel.name}</h3>
+                  <p className="mt-1 text-sm text-muted">{hotel.short_name}</p>
+                  {hotel.address ? (
+                    <p className="mt-4 flex items-start gap-2 text-sm text-muted">
+                      <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      {hotel.address}
+                    </p>
+                  ) : null}
+                  <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-xs text-muted">
+                    <span>{hotel.currency} · {hotel.timezone}</span>
+                    <span className="font-semibold">Access verified</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center">
+              <Building2 className="mx-auto size-8 text-muted" aria-hidden="true" />
+              <h3 className="mt-3 font-display text-lg font-bold">No properties linked yet</h3>
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted">
+                Sign in with an account that has an organisation or hotel membership to see its properties here.
+              </p>
+              <Link href="/login" className="mt-5 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">
+                Go to sign in <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
