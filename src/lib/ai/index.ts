@@ -2,6 +2,7 @@ import "server-only";
 import { Anthropic, claudeAvailable, classifyWithClaude } from "./claude";
 import { classifyWithRules, type Suggestion } from "./rules";
 import type { Service } from "../types";
+import { findGeneralHelpService, mapRuleSuggestionsToServices } from "./service-mapping";
 
 export type { Suggestion } from "./rules";
 
@@ -26,17 +27,8 @@ export async function classifyRequest(text: string, services: Service[], hotelNa
       }
     }
   }
-  const items = classifyWithRules(text).flatMap((suggestion) => {
-    // New properties use hotel-prefixed catalogue IDs because the legacy
-    // departments/services tables have globally unique text primary keys.
-    const service = guestVisible.find((candidate) =>
-      candidate.id === suggestion.serviceId || candidate.id.endsWith(`-${suggestion.serviceId}`),
-    );
-    return service ? [{ ...suggestion, serviceId: service.id }] : [];
-  });
-  const fallbackService = guestVisible.find((candidate) =>
-    candidate.id === "general-help" || candidate.id.endsWith("-general-help"),
-  );
+  const items = mapRuleSuggestionsToServices(classifyWithRules(text), guestVisible);
+  const fallbackService = findGeneralHelpService(guestVisible);
   return {
     engine: "rules",
     items: items.length
