@@ -11,6 +11,7 @@ import {
   checkOut,
   findRoomByNumber,
   getHotel,
+  getReservation,
   issueGuestAccess,
   revokeGuestAccess,
   setRoomStatus,
@@ -33,6 +34,15 @@ const ROOM_STATUSES: RoomStatus[] = ["available", "occupied", "cleaning", "maint
 function refresh() {
   revalidatePath("/dashboard", "layout");
   revalidatePath("/staff", "layout");
+}
+
+async function requireManagerReservation(reservationId: string) {
+  const manager = await requireManager();
+  const reservation = await getReservation(reservationId);
+  if (!reservation || reservation.hotel_id !== manager.hotel_id) {
+    throw new Error("Reservation not found in your hotel.");
+  }
+  return { manager, reservation };
 }
 
 export async function assignAction(requestId: string, staffId: string): Promise<ActionResult> {
@@ -129,7 +139,7 @@ export async function roomStatusAction(roomId: string, formData: FormData): Prom
 
 export async function checkInAction(reservationId: string): Promise<ActionResult> {
   return attempt(async () => {
-    const manager = await requireManager();
+    const { manager } = await requireManagerReservation(reservationId);
     const res = await checkIn(reservationId, manager.user_id ?? undefined);
     refresh();
     return { ok: true, message: `${res.guest.first_name} is checked in to Room ${res.room.number}.` };
@@ -138,7 +148,7 @@ export async function checkInAction(reservationId: string): Promise<ActionResult
 
 export async function checkOutAction(reservationId: string): Promise<ActionResult> {
   return attempt(async () => {
-    const manager = await requireManager();
+    const { manager } = await requireManagerReservation(reservationId);
     const res = await checkOut(reservationId, actorFor(manager), manager.user_id ?? undefined);
     refresh();
     return {
@@ -150,7 +160,7 @@ export async function checkOutAction(reservationId: string): Promise<ActionResul
 
 export async function issueAccessAction(reservationId: string): Promise<ActionResult> {
   return attempt(async () => {
-    await requireManager();
+    await requireManagerReservation(reservationId);
     await issueGuestAccess(reservationId);
     refresh();
     return { ok: true, message: "New guest link issued. The old one no longer works." };
@@ -159,7 +169,7 @@ export async function issueAccessAction(reservationId: string): Promise<ActionRe
 
 export async function revokeAccessAction(reservationId: string): Promise<ActionResult> {
   return attempt(async () => {
-    await requireManager();
+    await requireManagerReservation(reservationId);
     await revokeGuestAccess(reservationId);
     refresh();
     return { ok: true, message: "Guest access revoked." };
