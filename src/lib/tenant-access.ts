@@ -84,7 +84,7 @@ export async function getAccessibleHotels(): Promise<Hotel[]> {
 
   if (organizationError || hotelError) return [];
   const organizationIds = (organizationMemberships ?? [])
-    .filter((membership) => ["owner", "admin", "executive"].includes(membership.role))
+    .filter((membership) => Boolean(membership.organization_id))
     .map((membership) => membership.organization_id as string);
   const hotelIds = new Set((hotelMemberships ?? []).map((membership) => membership.hotel_id as string));
 
@@ -153,11 +153,10 @@ export async function getHotelAccess(hotelId: string): Promise<TenantAccess | nu
   if (membershipError || organizationError) return null;
   const organizationRole = (organizationMembership?.role as OrganizationRole | undefined) ?? null;
   const hotelRole = (membership?.role as HotelRole | undefined) ?? null;
-  const organizationWideManager = ["owner", "admin", "executive"].includes(organizationRole ?? "");
-
-  // Organisation leaders can switch between every hotel in their organisation.
-  // Other roles require an explicit property membership.
-  if (!hotelRole && !organizationWideManager) return null;
+  // Any organisation membership grants property visibility within that organisation.
+  // It does not grant operational permissions: each destination/action checks the
+  // organisation role and/or explicit hotel role before exposing or changing data.
+  if (!hotelRole && !organizationRole) return null;
 
   return {
     userId: user.id,
