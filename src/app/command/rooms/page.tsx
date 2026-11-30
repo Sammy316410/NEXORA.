@@ -85,7 +85,11 @@ export default async function CommandRoomsPage() {
                 <p className="mt-1 text-sm text-muted">{room.room_type} · Floor {room.floor}</p>
                 {room.status_note ? <p className="mt-3 text-xs text-muted">{room.status_note}</p> : null}
                 {(["owner", "admin", "executive", "property_manager"].includes(access.organizationRole ?? "") || access.hotelRole === "hotel_manager") ? (
-                  <form action={commandRoomStatusAction.bind(null, room.id)} className="mt-4 grid gap-2 border-t border-line pt-3">
+                  <form action={async (formData: FormData) => {
+                    "use server";
+                    const result = await commandRoomStatusAction(room.id, formData);
+                    if (!result.ok) throw new Error(result.message);
+                  }} className="mt-4 grid gap-2 border-t border-line pt-3">
                     <label className="text-xs font-semibold text-muted" htmlFor={`room-status-${room.id}`}>Update room status</label>
                     <select id={`room-status-${room.id}`} name="status" defaultValue={room.status === "occupied" ? "cleaning" : room.status} className="h-10 rounded-lg border border-line bg-canvas px-2 text-xs">
                       {room.status === "occupied" ? <option value="occupied" disabled>Occupied — checkout controls this</option> : null}
