@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { Building2, MapPin, ArrowRight, ShieldCheck } from "lucide-react";
-import { getAccessibleHotels } from "@/lib/tenant-access";
+import { getAccessibleHotels, getOrganizationAccess } from "@/lib/tenant-access";
 import { selectHotel } from "@/app/actions/tenant";
 
 export const metadata = { title: "Hotel portfolio | NEXORA" };
 
 export default async function PortfolioPage() {
   const hotels = await getAccessibleHotels();
+  const organizationAccess = hotels[0] ? await getOrganizationAccess(hotels[0].organization_id) : null;
+  const canAddProperty = Boolean(organizationAccess && ["owner", "admin"].includes(organizationAccess.role));
 
   return (
     <main className="min-h-dvh bg-canvas px-5 py-8 text-ink sm:px-8">
@@ -30,9 +32,16 @@ export default async function PortfolioPage() {
               <h2 className="font-display text-xl font-bold">Your properties</h2>
               <p className="mt-1 text-sm text-muted">{hotels.length} {hotels.length === 1 ? "hotel" : "hotels"} available to this account</p>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted">
               <ShieldCheck className="size-4" aria-hidden="true" /> Membership-scoped access
             </span>
+            {canAddProperty ? (
+              <Link href="/portfolio/add" className="rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white">
+                + Add property
+              </Link>
+            ) : null}
+          </div>
           </div>
 
           {hotels.length ? (
