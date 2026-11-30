@@ -144,6 +144,11 @@ export default async function CommandPage() {
             <h2 className="mt-3 text-sm font-bold">Reservations</h2>
             <p className="mt-1 text-xs text-muted">View guest stays and balances</p>
           </Link>
+          <Link href="/command/requests" className="rounded-2xl border border-line bg-surface p-4 transition hover:border-line-strong">
+            <ClipboardList className="size-5 text-muted" aria-hidden="true" />
+            <h2 className="mt-3 text-sm font-bold">Guest requests</h2>
+            <p className="mt-1 text-xs text-muted">Assign teams and manage priorities</p>
+          </Link>
           {(["owner", "admin", "executive", "property_manager"].includes(access.organizationRole ?? "") || ["hotel_manager", "department_manager"].includes(access.hotelRole ?? "")) ? (
             <Link href="/command/staff" className="rounded-2xl border border-line bg-surface p-4 transition hover:border-line-strong">
               <Users className="size-5 text-muted" aria-hidden="true" />
