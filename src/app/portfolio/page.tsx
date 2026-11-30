@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Building2, MapPin, ArrowRight, ShieldCheck } from "lucide-react";
-import { getAccessibleHotels, getOrganizationAccess } from "@/lib/tenant-access";
+import { getAccessibleHotels, getOrganizationAccess, getPlatformAccess } from "@/lib/tenant-access";
 import { selectHotel } from "@/app/actions/tenant";
 import { signOut } from "@/app/actions/staff";
 
 export const metadata = { title: "Hotel portfolio | NEXORA" };
 
 export default async function PortfolioPage() {
-  const hotels = await getAccessibleHotels();
+  const [hotels, platformAccess] = await Promise.all([getAccessibleHotels(), getPlatformAccess()]);
   const organizationAccess = hotels[0] ? await getOrganizationAccess(hotels[0].organization_id) : null;
   const canAddProperty = Boolean(organizationAccess && ["owner", "admin"].includes(organizationAccess.role));
 
