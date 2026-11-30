@@ -110,7 +110,7 @@ export default async function CommandRequestsPage() {
 
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
                   {departmentStaff.length && request.status !== "completed" ? departmentStaff.slice(0, 5).map((member) => (
-                    <ActionButton key={member.id} action={commandAssignRequestAction.bind(null, request.id, member.id)} variant={request.assignee_id === member.id ? "secondary" : "outline"} size="sm">
+                    <ActionButton key={member.id} action={commandAssignRequestAction.bind(null, request.id, member.id)} variant={"secondary"} size="sm">
                       {request.assignee_id === member.id ? `Assigned: ${member.full_name.split(" ")[0]}` : `Assign ${member.full_name.split(" ")[0]}`}
                     </ActionButton>
                   )) : null}
