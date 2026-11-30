@@ -8,6 +8,7 @@ import { todayISO } from "./format";
 import type { Actor, Guest, Hotel, Reservation, Room, RoomStatus, Service, Staff } from "./types";
 import { getAccessibleHotels, getHotelAccess } from "./tenant-access";
 import { supabaseServer } from "./supabase/server";
+import { localDateTimeToUtc } from "./timezone";
 
 export async function getHotel(): Promise<Hotel> {
   const supabase = await supabaseServer();
@@ -192,44 +193,11 @@ export function guestLink(token: string): string {
 }
 
 function checkoutInstant(hotel: Pick<Hotel, "check_out_time" | "timezone">, checkOut: string): string {
-  const time = hotel.check_out_time || "12:00";
-  const [year, month, day] = checkOut.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-  if (![year, month, day, hour, minute].every(Number.isFinite)) {
-    throw new EngineError("The hotel's checkout date or time is invalid.", "invalid");
-  }
-
-  // Interpret the hotel's local wall-clock checkout time in its IANA timezone.
-  // Iterative offset correction handles standard and daylight-saving offsets.
-  const targetUtc = Date.UTC(year, month - 1, day, hour, minute);
-  let guess = targetUtc;
   try {
-    const formatter = new Intl.DateTimeFormat("en-GB", {
-      timeZone: hotel.timezone || "Africa/Lagos",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const parts = Object.fromEntries(
-        formatter.formatToParts(new Date(guess))
-          .filter((part) => part.type !== "literal")
-          .map((part) => [part.type, Number(part.value)]),
-      ) as Record<string, number>;
-      const representedUtc = Date.UTC(
-        parts.year, parts.month - 1, parts.day, parts.hour, parts.minute,
-      );
-      const correction = targetUtc - representedUtc;
-      guess += correction;
-      if (correction === 0) break;
-    }
+    return localDateTimeToUtc(checkOut, hotel.check_out_time || "12:00", hotel.timezone || "Africa/Lagos");
   } catch {
-    throw new EngineError("The hotel's timezone is invalid.", "invalid");
+    throw new EngineError("The hotel's checkout date, time, or timezone is invalid.", "invalid");
   }
-  return new Date(guess).toISOString();
 }
 
 export async function issueGuestAccess(reservationId: string): Promise<{ token: string; code: string }> {
