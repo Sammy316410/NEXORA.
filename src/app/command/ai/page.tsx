@@ -8,7 +8,7 @@ import { getOverview, getInsights } from "@/lib/stats";
 import { shiftSummary } from "@/lib/ai/summary";
 import type { Hotel, Staff } from "@/lib/types";
 
-export const metadata = { title: "AI CORE | NEXORA COMMAND" };
+export const metadata = { title: "AI CORE | NEXORA COMMAND", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 const controls = [
   { title: "Request classification", mode: "Automatic analysis", detail: "Claude or fallback rules can classify guest requests. Low-confidence results are flagged for review." },

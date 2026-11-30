@@ -4,7 +4,7 @@ import { Activity, Building2, ShieldCheck, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { requirePlatformAdmin } from "@/lib/tenant-access";
 
-export const metadata = { title: "Platform control | NEXORA" };
+export const metadata = { title: "Platform control | NEXORA", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 type Organization = { id: string; name: string; slug: string; created_at: string };
 type Hotel = { id: string; organization_id: string; name: string; short_name: string | null };

@@ -4,7 +4,7 @@ import { ArrowLeft, ScrollText } from "lucide-react";
 import { db } from "@/lib/db";
 import { requirePlatformAdmin } from "@/lib/tenant-access";
 
-export const metadata = { title: "Platform audit log | NEXORA" };
+export const metadata = { title: "Platform audit log | NEXORA", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 type AuditEntry = {
   id: number;

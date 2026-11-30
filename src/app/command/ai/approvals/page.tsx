@@ -8,7 +8,7 @@ import { ActionButton } from "@/components/client/action-button";
 import { approveAiProposalAction, rejectAiProposalAction } from "@/app/actions/command-approvals";
 import type { Hotel } from "@/lib/types";
 
-export const metadata = { title: "AI approvals | NEXORA COMMAND" };
+export const metadata = { title: "AI approvals | NEXORA COMMAND", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 type Proposal = {
   id: string;

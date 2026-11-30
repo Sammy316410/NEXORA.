@@ -2,7 +2,7 @@ import Link from "next/link";
 import { acceptTenantInvitation } from "@/app/actions/invitations";
 import { supabaseServer } from "@/lib/supabase/server";
 
-export const metadata = { title: "Accept invitation | NEXORA" };
+export const metadata = { title: "Accept invitation | NEXORA", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 export default async function AcceptInvitationPage({
   searchParams,
