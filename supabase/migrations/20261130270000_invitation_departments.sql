@@ -9,7 +9,7 @@ alter table public.tenant_invitations
 alter table public.tenant_invitations
   add constraint tenant_invitations_department_hotel_fkey
   foreign key (department_id, hotel_id)
-  references public.departments(id, hotel_id) on delete set null;
+  references public.departments(id, hotel_id);
 
 alter table public.tenant_invitations
   add constraint tenant_invitation_department_scope_check
