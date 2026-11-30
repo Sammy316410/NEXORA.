@@ -84,108 +84,23 @@ export async function acceptTenantInvitation(formData: FormData): Promise<void> 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user?.email || !user.email_confirmed_at) redirect("/login");
 
-  const { data: invitation, error } = await db()
-    .from("tenant_invitations")
-    .select("*")
-    .eq("token_hash", hashToken(token))
-    .is("accepted_at", null)
-    .gt("expires_at", new Date().toISOString())
-    .maybeSingle();
-
-  if (error || !invitation || invitation.email.toLowerCase() !== user.email.toLowerCase()) {
-    redirect("/command/invitations?error=invalid");
-  }
-
-  if (invitation.scope === "organization") {
-    const { error: membershipError } = await db().from("organization_members").upsert({
-      organization_id: invitation.organization_id,
-      user_id: user.id,
-      role: invitation.role,
-    }, { onConflict: "organization_id,user_id", ignoreDuplicates: true });
-    if (membershipError) throw new Error("Could not activate organisation membership.");
-  } else {
-    // The current Workforce profile is one hotel per staff identity. Do not
-    // silently move an existing staff account to another property.
-    const { data: existingMembership, error: existingMembershipError } = await db()
-      .from("hotel_members")
-      .select("role")
-      .eq("hotel_id", invitation.hotel_id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (existingMembershipError) throw new Error("Could not verify the existing hotel membership.");
-
-    const { data: existingStaff, error: staffLookupError } = await db()
-      .from("staff")
-      .select("id, hotel_id, user_id, role")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (staffLookupError) throw new Error("Could not verify the existing staff profile.");
-    if (existingStaff && existingStaff.hotel_id !== invitation.hotel_id) {
-      throw new Error("This staff account is already assigned to another hotel. Multi-property staff assignments will be enabled when Workforce supports them.");
-    }
-
-    const legacyRole = invitation.role === "hotel_manager" || invitation.role === "department_manager"
-      ? "manager"
-      : invitation.role === "receptionist" ? "front_desk" : "staff";
-
-    if (!existingStaff) {
-      const fullName = String(user.user_metadata?.full_name ?? user.email.split("@")[0] ?? "Team member");
-      const { data: emailStaff, error: emailLookupError } = await db()
-        .from("staff")
-        .select("id, hotel_id, user_id")
-        .eq("email", user.email)
-        .maybeSingle();
-      if (emailLookupError) throw new Error("Could not verify the staff email.");
-      if (emailStaff) {
-        if (emailStaff.hotel_id !== invitation.hotel_id || (emailStaff.user_id && emailStaff.user_id !== user.id)) {
-          throw new Error("This email is already linked to a different hotel staff profile.");
-        }
-        const { error: linkError } = await db().from("staff")
-          .update({ user_id: user.id, role: legacyRole, full_name: fullName })
-          .eq("id", emailStaff.id);
-        if (linkError) throw new Error("Could not link the hotel staff profile.");
-      } else {
-        const { error: createStaffError } = await db().from("staff").insert({
-          hotel_id: invitation.hotel_id,
-          user_id: user.id,
-          full_name: fullName,
-          email: user.email,
-          role: legacyRole,
-          on_duty: false,
-        });
-        if (createStaffError) throw new Error("Could not create the hotel staff profile.");
-      }
-    } else if (!existingMembership) {
-      const { error: roleSyncError } = await db().from("staff")
-        .update({ role: legacyRole })
-        .eq("id", existingStaff.id);
-      if (roleSyncError) throw new Error("Could not apply the invited staff role.");
-    }
-
-    const { error: membershipError } = await db().from("hotel_members").upsert({
-      organization_id: invitation.organization_id,
-      hotel_id: invitation.hotel_id,
-      user_id: user.id,
-      role: invitation.role,
-    }, { onConflict: "hotel_id,user_id", ignoreDuplicates: true });
-    if (membershipError) throw new Error("Could not activate hotel membership.");
-  }
-
-  const { error: acceptedError } = await db()
-    .from("tenant_invitations")
-    .update({ accepted_at: new Date().toISOString() })
-    .eq("id", invitation.id)
-    .is("accepted_at", null);
-  if (acceptedError) throw new Error("Membership was added, but invitation confirmation failed.");
-
-  await writeAuditEvent({
-    organizationId: invitation.organization_id,
-    hotelId: invitation.hotel_id,
-    actorUserId: user.id,
-    actorType: "user",
-    action: "tenant.invitation.accepted",
-    resourceType: "tenant_invitation",
-    resourceId: invitation.id,
+  // One database transaction locks the invitation, provisions any required
+  // legacy staff profile, creates the membership, records the audit event,
+  // and marks the invitation accepted. Concurrent clicks cannot double-claim.
+  const { error } = await db().rpc("nexora_accept_tenant_invitation", {
+    p_token_hash: hashToken(token),
+    p_user_id: user.id,
   });
+  if (error) {
+    const message = error.message || "";
+    if (/invalid|expired|email does not match/i.test(message)) {
+      redirect("/command/invitations?error=invalid");
+    }
+    if (/already assigned|different hotel|different staff/i.test(message)) {
+      throw new Error("This account is already linked to a different hotel staff profile.");
+    }
+    throw new Error("We couldn't activate this invitation. Please ask the inviter to issue a new link.");
+  }
+
   redirect("/portfolio");
 }
