@@ -3,10 +3,11 @@ import Link from "next/link";
 import { Columns3, Rows3 } from "lucide-react";
 import { requireManager } from "@/lib/auth";
 import { getHotel } from "@/lib/hotel";
+import { db } from "@/lib/db";
 import { listRequests } from "@/lib/requests";
 import { dayStart } from "@/lib/stats";
-import { dueState, OPEN_STATUSES } from "@/lib/sla";
-import { DEPARTMENT_LABEL, PRIORITY_RANK, SOURCE_LABEL, STATUS_LABEL } from "@/lib/labels";
+import { dueState, OPEN_STATUSES, waitingMinutes } from "@/lib/sla";
+import { departmentName, PRIORITY_RANK, SOURCE_LABEL, STATUS_LABEL } from "@/lib/labels";
 import { currentTime, fmtTime, firstName } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Card, EmptyState, PageTitle, Avatar } from "@/components/ui";
@@ -41,9 +42,10 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   await requireManager();
   const hotel = await getHotel();
   const since = new Date(dayStart(hotel.timezone)).toISOString();
-  const [open, today] = await Promise.all([
+  const [open, today, { data: departments }] = await Promise.all([
     listRequests({ hotelId: hotel.id, statuses: OPEN_STATUSES, limit: 500 }),
     listRequests({ hotelId: hotel.id, since, limit: 500 }),
+    db().from("departments").select("id, name").eq("hotel_id", hotel.id).order("sort"),
   ]);
   const byId = new Map<string, RequestView>();
   for (const r of [...open, ...today]) byId.set(r.id, r);
@@ -52,6 +54,10 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const now = currentTime();
   if (sp.dept) rows = rows.filter((r) => r.department_id === sp.dept);
   if (sp.flag === "overdue") rows = rows.filter((r) => dueState(r, now).kind === "overdue");
+  if (sp.flag === "unassigned") rows = rows.filter((r) => r.status === "pending" && !r.assignee_id);
+  if (sp.flag === "waiting") rows = rows.filter((r) => waitingMinutes(r, now) !== null);
+  if (sp.flag === "follow_up") rows = rows.filter((r) => r.follow_up);
+  if (sp.flag === "urgent") rows = rows.filter((r) => r.priority === "urgent" && OPEN_STATUSES.includes(r.status));
   if (sp.q) {
     const q = sp.q.trim().toLowerCase();
     rows = rows.filter((r) =>
@@ -90,9 +96,9 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         <Link href={href(sp, { dept: undefined, r: undefined })} className={cn("rounded-full border px-3 py-1.5 font-medium", !sp.dept ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
           All departments
         </Link>
-        {Object.entries(DEPARTMENT_LABEL).map(([id, name]) => (
-          <Link key={id} href={href(sp, { dept: id, r: undefined })} className={cn("rounded-full border px-3 py-1.5 font-medium", sp.dept === id ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
-            {name}
+        {(departments ?? []).map((department) => (
+          <Link key={department.id} href={href(sp, { dept: department.id, r: undefined })} className={cn("rounded-full border px-3 py-1.5 font-medium", sp.dept === department.id ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
+            {department.name}
           </Link>
         ))}
         <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
@@ -102,6 +108,20 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         >
           Overdue only
         </Link>
+        {([
+          ["unassigned", "Unassigned"],
+          ["waiting", "Waiting 5+ min"],
+          ["follow_up", "Needs follow-up"],
+          ["urgent", "Urgent"],
+        ] as const).map(([flag, label]) => (
+          <Link
+            key={flag}
+            href={href(sp, { flag: sp.flag === flag ? undefined : flag, r: undefined })}
+            className={cn("rounded-full border px-3 py-1.5 font-medium", sp.flag === flag ? "border-ink bg-ink text-white" : "border-line bg-surface")}
+          >
+            {label}
+          </Link>
+        ))}
         {sp.q ? (
           <Link href={href(sp, { q: undefined })} className="rounded-full border border-line bg-surface px-3 py-1.5 font-medium text-muted">
             Clear search ×
@@ -195,7 +215,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                     <td className="px-4 py-2.5 font-display font-extrabold tabular-nums">{r.room?.number}</td>
                     <td className="px-4 py-2.5">{r.title}</td>
                     <td className="px-4 py-2.5">{r.guest?.first_name ?? "—"}</td>
-                    <td className="px-4 py-2.5">{DEPARTMENT_LABEL[r.department_id]}</td>
+                    <td className="px-4 py-2.5">{departmentName(r.department_id)}</td>
                     <td className="px-4 py-2.5">
                       <PriorityBadge priority={r.priority} />
                     </td>

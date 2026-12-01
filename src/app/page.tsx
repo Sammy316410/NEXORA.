@@ -81,8 +81,8 @@ function Nav() {
           <Link href="/login" className="hidden rounded-xl px-3 py-2 text-sm font-medium text-white/70 transition hover:text-white sm:block">
             Sign in
           </Link>
-          <Link href="/demo" className="group inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-white/90">
-            Live demo <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden="true" />
+          <Link href="/showcase" className="group inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-ink transition hover:bg-white/90">
+            Product tour <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden="true" />
           </Link>
         </div>
       </div>
@@ -130,17 +130,17 @@ function Hero() {
 
           <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
-              href="/demo"
+              href="/showcase"
               className="group relative inline-flex h-13 items-center gap-2 overflow-hidden rounded-2xl bg-accent px-7 text-base font-semibold text-white shadow-[0_10px_40px_-8px_rgb(0_100_255/0.8)] transition hover:bg-accent-hover"
             >
               <span aria-hidden="true" className="absolute inset-0 -translate-x-full animate-shine bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-              Try the live demo <ArrowRight className="size-5 transition group-hover:translate-x-1" aria-hidden="true" />
+              Explore the hotel platform <ArrowRight className="size-5 transition group-hover:translate-x-1" aria-hidden="true" />
             </Link>
             <a href="#how" className="inline-flex h-13 items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-7 text-base font-semibold text-white backdrop-blur transition hover:bg-white/10">
               See how it works
             </a>
           </div>
-          <p className="mt-4 text-xs text-white/40">No sign-up. Open it as a guest, a housekeeper or the front desk.</p>
+          <p className="mt-4 text-xs text-white/40">Explore the hotel management, workforce, guest and AI CORE experiences.</p>
         </div>
 
         <div className="mt-20">
@@ -497,7 +497,7 @@ function FinalCta() {
         <h2 className="mx-auto mt-8 max-w-3xl font-display text-4xl leading-[1.05] font-extrabold tracking-tight text-balance sm:text-6xl">See it work in 60 seconds.</h2>
         <p className="mx-auto mt-5 max-w-xl text-lg text-white/60">Open a guest phone, a housekeeper&apos;s phone and the control room side by side. Send a request and watch it move.</p>
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Link href="/demo" className="group inline-flex h-13 items-center gap-2 rounded-2xl bg-white px-7 text-base font-semibold text-ink transition hover:bg-white/90">
+          <Link href="/showcase" className="group inline-flex h-13 items-center gap-2 rounded-2xl bg-white px-7 text-base font-semibold text-ink transition hover:bg-white/90">
             Open the live demo <ArrowUpRight className="size-5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
           </Link>
           <Link href="/login" className="inline-flex h-13 items-center gap-2 rounded-2xl border border-white/20 px-7 text-base font-semibold transition hover:bg-white/10">

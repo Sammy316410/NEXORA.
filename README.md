@@ -1,25 +1,37 @@
 # NEXORA
 
-NEXORA is a smart hospitality management platform that connects hotel operations, guest services and staff through one shared system. Every guest request becomes one record that moves **Pending → Assigned → In progress → Completed**, and the guest portal, the staff app and the manager dashboard all show it live. Guests can also order room service and pay for it, or pay their bill, from their phone (test mode only during the hackathon).
+NEXORA is an AI-assisted hospitality operating system, launching with **hotels first**. It brings property owners, executives, managers, hotel teams and guests into one accountable platform—with one login for people who manage multiple properties.
 
-Built for the **Workpeg Hospitality Hackathon** (Lagos, 13–14 Nov 2026). Product and design brief: [NEXORA — Product & Design Brief](https://claude.ai/artifact/NHhh9RHwainzQuHCpVaxG5).
+The product is organised around four connected surfaces:
+
+- **NEXORA COMMAND** — the owner and management workspace for properties, rooms, reservations, workforce, guest requests, payments, reporting and operational oversight.
+- **NEXORA WORKFORCE** — role-scoped staff access for shifts, assignments, task status and work history.
+- **NEXORA GUEST** — guest booking and stay access, digital check-in/out, service requests, bills and payment journeys.
+- **NEXORA AI CORE** — controlled operational intelligence and event-driven proposals. Actions with operational impact require the appropriate approval; payments, refunds and permission changes are not autonomous AI actions.
+
+A hotel can operate independently from a single owner account. When that owner adds another hotel, both properties can sit under the same organisation and be switched from one portfolio. Organisation membership and hotel-level roles remain separate, so visibility does not automatically grant operational permissions.
+
+The initial release is web-first. Sandbox payment flows are for testing; live payment credentials and settlement are kept separate. Restaurants, bars, clubs and other hospitality businesses are planned as later product expansions, not part of the initial hotel launch.
 
 ## Live links
 
 | What | Link |
 | --- | --- |
-| Landing page | https://nexora-olive-kappa.vercel.app |
-| Demo launcher: the Room 204 QR code, one-tap staff profiles and **Reset demo** | https://nexora-olive-kappa.vercel.app/demo |
-| Health check: database, AI mode and which Workpeg features are on | https://nexora-olive-kappa.vercel.app/api/health |
+| Current product/demo domain | https://nextpeg.xyz |
+| Legacy hackathon demo | https://nexora-olive-kappa.vercel.app |
+| Legacy demo launcher | https://nexora-olive-kappa.vercel.app/demo |
+| Health check | https://nextpeg.xyz/api/health |
 
-A printable Room 204 card with the demo QR code is in [`docs/room-card.pdf`](docs/room-card.pdf).
+The original Room 204 demo assets remain in [`docs/room-card.pdf`](docs/room-card.pdf) as legacy demonstration material.
 
 | Surface | Who | Where |
 | --- | --- | --- |
-| Guest portal (mobile web, hotel-branded) | Guests, from a room QR code or a link | `/g/<token>`, then `/guest` |
-| Staff app (mobile, one-handed) | Housekeeping, maintenance, room service | the Expo app in `mobile/`, or `/staff` in a phone browser |
-| Manager dashboard (desktop) | Front desk and managers | `/dashboard` |
-| Demo launcher | Judges and the team | `/demo` (when `NEXORA_DEMO_MODE=true`) |
+| Public site and account access | Visitors, owners and invited team members | `/`, `/login`, `/register`, `/onboarding` |
+| NEXORA COMMAND | Owners, executives and authorised hotel managers | `/portfolio`, `/command` |
+| NEXORA WORKFORCE | Hotel staff and department managers | `/staff`, `/dashboard`, mobile API |
+| NEXORA GUEST | Guests with a valid reservation or stay link | `/g/<token>`, `/guest` |
+| NEXORA AI CORE | Authorised managers and approvers | `/command/ai`, `/command/ai/approvals` |
+| Platform control | Explicitly provisioned NEXORA platform operators | `/platform`, `/platform/audit` |
 
 ## Demo script (3 devices)
 
@@ -39,20 +51,27 @@ Then, if there is time, show the AI, payments and reset moments in [The demo in 
 ## How it fits together
 
 ```
-Guest's phone (browser)       Front desk laptop (browser)      Staff phone (Expo app)
-/g/<token> → /guest           /dashboard                       mobile/  → /api/mobile/*
-          \                          |                          /
-           '---------- NEXORA web app: Next.js 16 on Vercel ---'
-                     server actions · realtime pings · AI sorting
-                                     |
-                    Supabase: Postgres, Auth, Realtime Broadcast
-                                     |
-         Workpeg: Sign in with Workpeg · Tables mirror · the peg in workpeg/
+Owner / executives / managers       Hotel staff             Guests
+        /portfolio                  /staff                 /g/<token>
+            |                         |                       |
+     NEXORA COMMAND  <---------- NEXORA WORKFORCE ------ NEXORA GUEST
+            \                         |                       /
+             '----------- NEXORA web platform ----------------'
+                         Next.js server actions
+                                  |
+                Supabase: Postgres, Auth, Realtime
+                                  |
+              NEXORA AI CORE: events, policies, approvals
+                                  |
+              Sandbox payment adapters · future live gateway
 ```
 
-- **Guest portal and dashboard** (`src/`): one Next.js app on Vercel. Every read and write goes through the server; the browser never talks to the database directly.
-- **Staff app** (`mobile/`): an Expo (React Native) app that signs staff in and talks to the web app's `/api/mobile/*` routes. The same screens also work in a phone browser at `/staff`.
-- **Workpeg peg** (`workpeg/`): lets Workpeg AI read and act on live requests, rooms and staff through `/api/workpeg/actions`. See [`workpeg/README.md`](workpeg/README.md).
+- **COMMAND** (`src/app/command`): hotel-scoped operational workspace. The active hotel is selected from the user's verified portfolio membership; the cookie is never treated as authority by itself.
+- **WORKFORCE** (`src/app/staff`, `src/app/dashboard`, `mobile/`): staff tasks and legacy-compatible mobile access. Each staff profile remains property-scoped in this release.
+- **GUEST** (`src/app/guest`, `src/app/g`): stay-linked guest services, request tracking and payment flows.
+- **AI CORE** (`src/lib/ai`): event queue, policy evaluation, approval inbox and a narrowly scoped approved-priority executor. AI cannot autonomously collect or refund payments, change permissions, or alter tenant settings.
+- **Platform control** (`src/app/platform`): separate Super Admin and support access, not inherited from hotel membership.
+- **Workpeg** (`workpeg/`): the existing integration bridge remains available for compatible workflows. See [`workpeg/README.md`](workpeg/README.md).
 
 The full details are in [Architecture](#architecture).
 
@@ -67,7 +86,7 @@ cp .env.example .env.local
 # paste the printed API URL, publishable key and secret key into .env.local
 # set NEXORA_SESSION_SECRET (e.g. `openssl rand -hex 32`)
 # set NEXORA_BRIDGE_SECRET the same way (32+ characters) if you use the Workpeg bridge or run `npm run test:e2e`
-npm run db:seed           # Amber Coast Hotel: 48 rooms, 11 staff, 41 stays, ~180 requests
+npm run db:reset          # applies every migration, then seeds the Amber Coast demo property
 npm run dev               # http://localhost:3000
 ```
 
@@ -87,7 +106,9 @@ npx expo start --lan      # scan the QR code it prints with Expo Go (Android) or
 
 By default the app talks to `npm run dev` on the laptop (port 3000). To use the live demo instead, tap **Change** under the sign-in form and enter `https://nexora-olive-kappa.vercel.app`. You can also set `EXPO_PUBLIC_API_URL` in `mobile/.env`.
 
-## The demo in four minutes
+## Legacy hackathon demo walkthrough
+
+The following is retained for the original Amber Coast / Room 204 demonstration. It is not the new hotel-owner onboarding or COMMAND product walkthrough.
 
 1. Open `/demo` on the projector. Scan the Room 204 QR code with a phone and enter **Okafor**.
 2. Guest taps **Extra towels**, sets ×2, adds a note, sends. The request is NX-1042.
@@ -103,9 +124,12 @@ By default the app talks to `npm run dev` on the laptop (port 3000). To use the 
 - **Next.js 16 (App Router)** with classic dynamic rendering. Cache Components is deliberately off: almost every screen is live, per-user data. Server Actions handle every write.
 - **Supabase**: Postgres, Auth (staff email/password and the session bridge for Sign in with Workpeg) and Realtime Broadcast.
 - **Security model**: row level security is on for every table, with **no policies**, so the browser can read nothing directly. Every read and write goes through the server, which checks the guest or staff session first and then uses the secret key. Realtime pings carry no guest names; screens re-fetch through the server, and also poll every few seconds as a safety net.
-- **Guest access**: an unguessable per-stay token in the QR code or link, plus a last-name check (5 tries, then a 10-minute lock). The signed session cookie expires at checkout, and checkout revokes the link.
+- **Guest access**: an unguessable per-stay token in the QR code or link, plus a last-name check (5 tries, then a 10-minute lock). The signed session cookie expires at the hotel's local checkout time, converted with its IANA timezone, and checkout revokes the link.
 - **Request engine** (`src/lib/requests.ts`, the "Guest Promise Engine"): every change runs a guarded state transition, writes a history event naming who acted, pings every open screen, and mirrors to Workpeg.
-- **AI** (`src/lib/ai`): sorts free text into one or more services. It uses Claude (`claude-opus-5-5`, low effort, server-side refusal fallback) when `ANTHROPIC_API_KEY` is set, and keyword rules otherwise, with the same UI either way. The shift summary always says whether it is AI-generated or rule-based.
+- **Multi-tenant access** (`src/lib/tenant-access.ts`): one organisation identity can access multiple hotels; each property has its own memberships. Portfolio visibility does not itself grant hotel operations permissions. Tenant selection is revalidated server-side on every protected surface.
+- **Onboarding and invitations**: owner signup creates the first organisation, hotel and owner membership atomically. Additional properties join an existing organisation. Invitation creation and acceptance are transactional and email-bound; email delivery still needs a configured provider.
+- **AI CORE** (`src/lib/ai`): classifies guest requests, captures operational events, evaluates allowlisted actions against policy and queues manager approvals. The current worker can execute only an approved priority escalation after rechecking the request. Check-in/out, guest messaging, room changes, payments, refunds and permission changes are not autonomous AI operations.
+- **AI classification**: uses Claude when `ANTHROPIC_API_KEY` is configured and a deterministic rules fallback otherwise. The interface identifies which engine produced the result.
 - **Workpeg** (`src/lib/workpeg*.ts`, `workpeg/`):
   1. **Sign in with Workpeg**: OpenID Connect with PKCE; the staff member is matched by Workpeg subject or email.
   2. **Requests mirrored to Workpeg Tables**: a "NEXORA Requests" table, written over REST with the server-only `WORKPEG_PK`.
@@ -230,3 +254,27 @@ npm run test:payments  # no dev server needed: checkout, failures, transfers, re
 - [ ] Payments work with no setup (sandbox). To also show Paystack test mode: create a Paystack account, copy the **test** secret key into `PAYSTACK_SECRET_KEY`, set `PAYMENT_PROVIDER=paystack`, and set the webhook URL. Do not set `PAYMENTS_ALLOW_LIVE`.
 - [ ] Frame NEXORA against the day-1 challenge you choose (guest experience or operations).
 - [ ] Rehearse the four-minute demo. Keep a hotspot and a recorded backup.
+
+
+## NEXORA COMMAND and AI CORE (multi-tenant foundation)
+
+The current rebuild adds an organisation and property membership layer on top of the existing hotel records. A single owner or executive login can switch between hotels in the same organisation; each property still has its own operational access rules. A single independent hotel follows the same onboarding flow without requiring a group setup.
+
+- **COMMAND** is the management surface for the active hotel: rooms, reservations, workforce, payments, guest requests and AI CORE.
+- **Portfolio** lists only hotels the signed-in user is authorised to access.
+- **Invitations** provision organisation or property memberships; staff access remains property-scoped.
+- **AI CORE** separates read-only analysis from actions requiring manager approval. Payments, refunds, permission changes and tenant settings are outside AI authority.
+- **AI approval inbox** records a manager's approval or rejection. The first executor is deliberately narrow: it can apply only an explicitly approved request-priority escalation, and only if the request is still active and its priority has not changed since the proposal. Other approved action types are not executed.
+
+### AI worker deployment
+
+The worker endpoint is `GET /api/cron/ai-worker`. It requires an `Authorization: Bearer <CRON_SECRET>` header and is scheduled once daily by Vercel Cron as a recovery sweep. New guest-request events also trigger an immediate background worker run after the guest response, so normal processing does not wait for the daily schedule. Set a long random `CRON_SECRET` in the Vercel project environment for the deployment environment, and keep it out of source control. The same variable is used locally if testing the route.
+
+The worker requires the migrations under `supabase/migrations/` to be applied before it can claim events or execute approved proposals. Apply and verify migrations in a non-production Supabase project first. Do not apply them to a live database until a backup and migration review are complete.
+
+The worker currently handles only `guest_request.created` events. It re-reads the request and hotel from the database, checks tenant ownership, analyses the request and creates a pending manager proposal when confidence and policy checks permit. Manager approval is required before the narrowly scoped priority executor can act. No payment, refund, guest messaging, check-in/out, room-status or staff-permission automation is enabled.
+
+
+### Platform administration
+
+The separate `/platform` control surface is restricted to active `super_admin` accounts in `platform_admins`. It provides read-only organisation/property oversight and recent audit activity. The `/platform/audit` view is available to both `super_admin` and `support` roles. Platform accounts are not self-registered; a trusted database administrator must provision them. Platform support access does not grant access to hotel operational actions.

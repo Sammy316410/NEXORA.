@@ -17,7 +17,7 @@ import { classifyRequest } from "@/lib/ai";
 import { getInsights, getOverview } from "@/lib/stats";
 import { shiftSummary } from "@/lib/ai/summary";
 import { logIntegration } from "@/lib/workpeg";
-import { DEPARTMENT_LABEL, PRIORITY_LABEL, ROOM_STATUS_LABEL, STATUS_LABEL } from "@/lib/labels";
+import { departmentName, PRIORITY_LABEL, ROOM_STATUS_LABEL, STATUS_LABEL } from "@/lib/labels";
 import { dueState, OPEN_STATUSES, waitingMinutes } from "@/lib/sla";
 import { firstName, fmtTime, minutesBetween } from "@/lib/format";
 import type { Actor, Hotel, RequestView, RoomStatus, Staff } from "@/lib/types";
@@ -61,7 +61,7 @@ function summarize(r: RequestView, tz: string) {
     note: r.note,
     status: STATUS_LABEL[r.status],
     priority: PRIORITY_LABEL[r.priority],
-    department: DEPARTMENT_LABEL[r.department_id] ?? r.department_id,
+    department: departmentName(r.department_id),
     assignee: r.assignee?.full_name ?? null,
     sent: fmtTime(r.created_at, tz),
     age_minutes: minutesBetween(r.created_at, now),
@@ -154,7 +154,7 @@ async function run(action: string, params: Record<string, unknown>, hotel: Hotel
           .map((s) => ({
             name: s.full_name,
             role: s.job_title,
-            department: s.department_id ? DEPARTMENT_LABEL[s.department_id] : null,
+            department: s.department_id ? departmentName(s.department_id) : null,
             on_duty: s.on_duty,
             open_tasks: open.filter((r) => r.assignee_id === s.id).length,
           })),
@@ -224,7 +224,7 @@ async function run(action: string, params: Record<string, unknown>, hotel: Hotel
       });
       return {
         ok: true,
-        message: `Logged ${req.code} for Room ${room.number}: ${req.title}, routed to ${DEPARTMENT_LABEL[req.department_id]} (${PRIORITY_LABEL[req.priority]}).`,
+        message: `Logged ${req.code} for Room ${room.number}: ${req.title}, routed to ${departmentName(req.department_id)} (${PRIORITY_LABEL[req.priority]}).`,
       };
     }
     case "set_room_status": {

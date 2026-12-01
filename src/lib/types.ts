@@ -11,6 +11,7 @@ export type ServiceCategory = "amenities" | "housekeeping" | "maintenance" | "fo
 
 export interface Hotel {
   id: string;
+  organization_id: string;
   slug: string;
   name: string;
   short_name: string;

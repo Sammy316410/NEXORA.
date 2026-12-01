@@ -2,6 +2,7 @@ import "server-only";
 import { Anthropic, claudeAvailable, classifyWithClaude } from "./claude";
 import { classifyWithRules, type Suggestion } from "./rules";
 import type { Service } from "../types";
+import { findGeneralHelpService, mapRuleSuggestionsToServices } from "./service-mapping";
 
 export type { Suggestion } from "./rules";
 
@@ -26,12 +27,14 @@ export async function classifyRequest(text: string, services: Service[], hotelNa
       }
     }
   }
-  const valid = new Set(guestVisible.map((s) => s.id));
-  const items = classifyWithRules(text).filter((i) => valid.has(i.serviceId));
+  const items = mapRuleSuggestionsToServices(classifyWithRules(text), guestVisible);
+  const fallbackService = findGeneralHelpService(guestVisible);
   return {
     engine: "rules",
     items: items.length
       ? items
-      : [{ serviceId: "general-help", quantity: 1, priority: null, confidence: "low", note: text.slice(0, 300) }],
+      : fallbackService
+        ? [{ serviceId: fallbackService.id, quantity: 1, priority: null, confidence: "low", note: text.slice(0, 300) }]
+        : [],
   };
 }

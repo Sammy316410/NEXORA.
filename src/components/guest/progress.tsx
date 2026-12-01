@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { DEPARTMENT_LABEL } from "@/lib/labels";
+import { departmentName } from "@/lib/labels";
 import { firstName, fmtTime } from "@/lib/format";
 import { dueState } from "@/lib/sla";
 import type { RequestView } from "@/lib/types";
@@ -28,7 +28,7 @@ export function MiniProgress({ status }: { status: RequestView["status"] }) {
 export function GuestTimeline({ request, tz }: { request: RequestView; tz: string }) {
   const at = stepIndex(request.status);
   const who = request.assignee ? firstName(request.assignee.full_name) : null;
-  const dept = DEPARTMENT_LABEL[request.department_id] ?? "the team";
+  const dept = departmentName(request.department_id);
   const late = dueState(request).kind === "overdue";
 
   const steps = [

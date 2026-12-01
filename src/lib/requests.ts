@@ -7,8 +7,9 @@ import { ping, topics, type PingMessage } from "./realtime";
 import { syncRequestToWorkpeg } from "./workpeg";
 import { pushGuestRequestToPeg } from "./workpeg-permissions";
 import { syncReservationBalance } from "./payments/folio";
+import { enqueueGuestRequestCreated } from "./ai/events";
 import { firstName, fmtAgo, fmtMinor, fmtTime, DEFAULT_TZ } from "./format";
-import { DEPARTMENT_LABEL, PRIORITY_LABEL } from "./labels";
+import { departmentName, PRIORITY_LABEL } from "./labels";
 import { dueTargetMinutes, OPEN_STATUSES } from "./sla";
 import type {
   Actor,
@@ -192,7 +193,7 @@ function assertAssignee(req: RequestView, actor: Actor) {
 }
 
 function deptName(id: string | null | undefined) {
-  return (id && DEPARTMENT_LABEL[id]) || "the team";
+  return id ? departmentName(id) : "the team";
 }
 
 // ---------------------------------------------------------------------------
@@ -357,6 +358,17 @@ export async function createRequest(input: CreateRequestInput): Promise<RequestV
   }
 
   if (isOrder && !payNow && input.reservationId) await syncReservationBalance(db(), input.reservationId);
+
+  // Persist a minimal event for the tenant-scoped AI workflow queue. This is best-effort;
+  // request creation remains successful even while the queue migration is being deployed.
+  await enqueueGuestRequestCreated({
+    requestId: ref.id,
+    hotelId: input.hotelId,
+    source: input.source,
+    serviceId: service.id,
+    priority,
+    confidence: input.ai?.confidence ?? null,
+  });
 
   const view = await load(ref.id);
   // An unpaid order isn't work yet: refresh screens, but don't alert the kitchen.

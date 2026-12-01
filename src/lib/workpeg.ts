@@ -10,7 +10,7 @@
 //
 // Every call is logged to integration_events, which Settings > Integrations shows.
 import { db } from "./db";
-import { DEPARTMENT_LABEL, STATUS_LABEL } from "./labels";
+import { departmentName, STATUS_LABEL } from "./labels";
 
 export interface WorkpegConfig {
   apiBase: string;
@@ -172,7 +172,7 @@ export async function syncRequestToWorkpeg(requestId: string): Promise<void> {
       service: req.title,
       status: STATUS_LABEL[req.status] ?? req.status,
       priority: req.priority,
-      department: DEPARTMENT_LABEL[req.department_id] ?? req.department_id,
+      department: departmentName(req.department_id),
       assignee: req.assignee?.full_name ?? "",
       source: req.source,
       sent_at: req.created_at,

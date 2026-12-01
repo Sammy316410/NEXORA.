@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
+import { getHotelAccess } from "@/lib/tenant-access";
 import { listRequests } from "@/lib/requests";
 import { dueState } from "@/lib/sla";
 import { PRIORITY_RANK, departmentName } from "@/lib/labels";
@@ -28,6 +29,8 @@ function sortTasks(a: RequestView, b: RequestView) {
 export default async function StaffTasksPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
   const staff = await requireStaff();
+  const tenantAccess = await getHotelAccess(staff.hotel_id);
+  const canManageDepartmentQueue = tenantAccess?.hotelRole === "department_manager";
   const mine = await listRequests({ hotelId: staff.hotel_id, assigneeId: staff.id, limit: 200 });
   const since = dayStart("Africa/Lagos");
 
@@ -55,6 +58,11 @@ export default async function StaffTasksPage({ searchParams }: { searchParams: P
             {staff.on_duty ? "On duty" : "Off duty"}
           </span>
         </p>
+        {canManageDepartmentQueue ? (
+          <Link href="/command/requests" className="mt-3 inline-flex rounded-full border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink">
+            Open department request queue
+          </Link>
+        ) : null}
       </header>
 
       <nav role="tablist" className="mb-4 grid grid-cols-3 rounded-xl bg-line/60 p-1 text-[13px] font-semibold">

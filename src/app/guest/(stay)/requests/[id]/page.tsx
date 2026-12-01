@@ -6,7 +6,7 @@ import { requireGuest } from "@/lib/guest-session";
 import { getRequest } from "@/lib/requests";
 import { fmtTime, fmtMinor } from "@/lib/format";
 import { dueState, isOpen } from "@/lib/sla";
-import { DEPARTMENT_LABEL } from "@/lib/labels";
+import { departmentName } from "@/lib/labels";
 import { cancelMyRequest, chargeMyOrderToRoom, payForOrder, rateRequest } from "@/app/actions/guest";
 import { listRequestItems, paymentsForRequest } from "@/lib/orders";
 import { PaymentMethod, TestModeBadge } from "@/components/payments/payment-bits";
@@ -37,7 +37,7 @@ export default async function TrackerPage({
   const awaiting = request.status === "awaiting_payment";
 
   const tz = hotel.timezone;
-  const dept = DEPARTMENT_LABEL[request.department_id] ?? "Our team";
+  const dept = departmentName(request.department_id);
   const due = dueState(request);
   const isAmenity = request.service?.category === "amenities";
   const what = isAmenity

@@ -6,7 +6,7 @@ import { listStaff } from "@/lib/hotel";
 import { db } from "@/lib/db";
 import { clocks, OPEN_STATUSES } from "@/lib/sla";
 import { fmtDate, fmtDuration, fmtTime, fmtMinor } from "@/lib/format";
-import { DEPARTMENT_LABEL, SOURCE_LABEL } from "@/lib/labels";
+import { departmentName, SOURCE_LABEL } from "@/lib/labels";
 import { assignAction, cancelAction, completeAction, priorityAction } from "@/app/actions/manager";
 import { ServiceIcon } from "@/components/icons";
 import { AIChip, StatusChip } from "@/components/status";
@@ -73,7 +73,7 @@ export async function RequestDrawer({ requestId, closeHref, hotelTz }: { request
           {suggested?.id === s.id ? <span className="rounded-full bg-accent-subtle px-1.5 text-[11px] font-semibold text-accent">Suggested</span> : null}
         </p>
         <p className="text-xs text-muted">
-          {showDept ? `${DEPARTMENT_LABEL[s.department_id ?? ""] ?? "Front desk"} · ` : ""}
+          {showDept ? `${departmentName(s.department_id)} · ` : ""}
           {load(s)} open task{load(s) === 1 ? "" : "s"}
           {!s.on_duty ? " · off duty" : ""}
         </p>
@@ -124,7 +124,7 @@ export async function RequestDrawer({ requestId, closeHref, hotelTz }: { request
               {r.title}
             </h2>
             <p className="mt-0.5 text-sm text-muted">
-              {r.code} · Room {r.room?.number} · {DEPARTMENT_LABEL[r.department_id]}
+              {r.code} · Room {r.room?.number} · {departmentName(r.department_id)}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <StatusChip status={r.status} />
@@ -203,7 +203,7 @@ export async function RequestDrawer({ requestId, closeHref, hotelTz }: { request
 
           {r.ai_suggested ? (
             <section className="flex items-center gap-2 rounded-xl border border-dashed border-ink/20 px-3 py-2.5 text-sm">
-              <AIChip label={`${r.service?.name} → ${DEPARTMENT_LABEL[r.department_id]}`} confidence={r.ai_confidence} />
+              <AIChip label={`${r.service?.name} → ${departmentName(r.department_id)}`} confidence={r.ai_confidence} />
               <span className="text-xs text-muted">From the guest&apos;s message{r.ai_engine === "claude" ? " (Claude)" : " (keyword rules)"}</span>
             </section>
           ) : null}

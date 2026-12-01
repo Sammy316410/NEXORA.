@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { demoModeEnabled } from "@/lib/demo";
-import { getHotel } from "@/lib/hotel";
+
 import { mobile, MobileAuthError, publicAuth, staffForUser } from "@/lib/mobile-auth";
 import type { Staff } from "@/lib/types";
 
@@ -43,7 +43,8 @@ export async function POST(req: Request) {
     const staff = await staffForUser(result.data.user.id);
     if (!staff) throw new MobileAuthError("Your account isn't linked to a hotel yet. Ask your manager.", 403);
     await db().from("staff").update({ last_seen_at: new Date().toISOString() }).eq("id", staff.id);
-    const hotel = await getHotel();
+    const { data: hotel, error: hotelError } = await db().from("hotels").select("name, short_name, accent_color, timezone, currency").eq("id", staff.hotel_id).maybeSingle();
+    if (hotelError || !hotel) throw new MobileAuthError("Your hotel workspace could not be loaded.", 404);
 
     return {
       token: session.access_token,

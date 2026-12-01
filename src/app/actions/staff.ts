@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { attempt, type ActionResult } from "@/lib/action-result";
@@ -8,6 +9,7 @@ import { actorFor, homeFor, requireStaff } from "@/lib/auth";
 import { setOnDuty } from "@/lib/hotel";
 import { claimRequest, completeRequest, handBackRequest, startRequest } from "@/lib/requests";
 import { supabaseServer } from "@/lib/supabase/server";
+import { getAccessibleHotels } from "@/lib/tenant-access";
 
 /** S1/M1: email + password (Supabase Auth). Sign in with Workpeg lives in /auth/workpeg. */
 export async function signIn(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
@@ -22,8 +24,14 @@ export async function signIn(_prev: ActionResult | null, formData: FormData): Pr
 
   const { data: staff } = await db().from("staff").select("id, role").eq("user_id", data.user.id).maybeSingle();
   if (!staff) {
-    await supabase.auth.signOut();
-    return { ok: false, error: "Your account isn't linked to Amber Coast Hotel yet. Ask your manager." };
+    // Organisation owners and management users may not be hotel staff records.
+    // Their explicit organisation/property memberships are the source of access.
+    const hotels = await getAccessibleHotels();
+    if (hotels.length) redirect(next.startsWith("/invite/accept") ? next : "/portfolio");
+    // Newly invited teammates may accept their email-bound invitation before
+    // receiving membership. Other authenticated users can complete owner setup.
+    if (next.startsWith("/invite/accept") && !next.startsWith("//")) redirect(next);
+    redirect("/onboarding");
   }
   await db().from("staff").update({ last_seen_at: new Date().toISOString() }).eq("id", staff.id);
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : homeFor(staff));
@@ -32,6 +40,8 @@ export async function signIn(_prev: ActionResult | null, formData: FormData): Pr
 export async function signOut(): Promise<void> {
   const supabase = await supabaseServer();
   await supabase.auth.signOut();
+  const cookieStore = await cookies();
+  cookieStore.delete("nexora_active_hotel");
   redirect("/login");
 }
 

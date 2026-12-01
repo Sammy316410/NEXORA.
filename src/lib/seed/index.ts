@@ -87,11 +87,35 @@ export async function seedDemo(db: SupabaseClient, opts: { password: string; log
   seededPayments = 0;
   const now = opts.now ?? Date.now();
 
+  // The multi-tenant migration requires every hotel to belong to an organisation.
+  // Reuse the existing demo hotel's organisation when present; otherwise create
+  // the stable demo organisation before upserting the hotel.
+  const existingHotel = await ok(
+    db.from("hotels").select("id, organization_id").eq("slug", HOTEL.slug).maybeSingle(),
+    "find demo hotel",
+  ) as { id: string; organization_id: string | null } | null;
+
+  let organizationId = existingHotel?.organization_id ?? null;
+  if (!organizationId) {
+    const organization = await one(
+      db.from("organizations").upsert(
+        { name: HOTEL.name, slug: "amber-coast-demo" },
+        { onConflict: "slug" },
+      ).select("id").single(),
+      "demo organisation",
+    );
+    organizationId = organization.id as string;
+  }
+
   const hotel = await one(
-    db.from("hotels").upsert(HOTEL, { onConflict: "slug" }).select("id").single(),
+    db.from("hotels").upsert(
+      { ...HOTEL, organization_id: organizationId },
+      { onConflict: "slug" },
+    ).select("id, organization_id").single(),
     "hotel",
   );
   const hotelId = hotel.id as string;
+  organizationId = hotel.organization_id as string;
   log(`Hotel: ${HOTEL.name}`);
 
   await ok(db.from("departments").upsert(DEPARTMENTS.map((d) => ({ ...d, hotel_id: hotelId }))), "departments");
@@ -117,7 +141,24 @@ export async function seedDemo(db: SupabaseClient, opts: { password: string; log
   const rooms = await seedRooms(db, hotelId, now);
   log(`Rooms: ${rooms.size}`);
 
+  // Seeded Auth users must also receive the matching property memberships so
+  // the demo works with the new COMMAND/WORKFORCE permission model.
   const staff = await seedStaff(db, hotelId, opts.password);
+  const staffMemberships = staff.map((member) => ({
+    organization_id: organizationId,
+    hotel_id: hotelId,
+    user_id: member.user_id,
+    role: member.role === "admin" ? "hotel_manager"
+      : member.role === "manager" ? "hotel_manager"
+      : member.role === "front_desk" ? "receptionist"
+      : "service_staff",
+  }));
+  await ok(
+    db.from("hotel_members").upsert(staffMemberships, { onConflict: "hotel_id,user_id" }),
+    "demo hotel memberships",
+  );
+  log(`Staff accounts and memberships: ${staff.length}`);
+
   log(`Staff accounts: ${staff.length} (password from DEMO_STAFF_PASSWORD)`);
 
   const stays = await seedReservations(db, hotelId, rooms, now);
@@ -204,6 +245,7 @@ interface StaffRow {
   id: string;
   full_name: string;
   email: string;
+  user_id: string;
   role: string;
   department_id: string | null;
   on_duty: boolean;

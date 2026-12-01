@@ -118,7 +118,7 @@ export default async function LauncherPage() {
         </section>
 
         <p className="mt-8 text-center text-sm text-muted">
-          Use one browser or device per staff role: a staff session lives in the browser. Demo staff password: {process.env.DEMO_STAFF_PASSWORD ?? "nexora-demo-2026"}
+          Use one browser or device per staff role: a staff session lives in the browser. Demo access is available through the role-specific buttons above.
         </p>
       </div>
     </main>

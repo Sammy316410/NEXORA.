@@ -1,18 +1,59 @@
 // Hotel-level operations: rooms, reservations, guest access, staff.
 import { randomBytes, randomInt } from "node:crypto";
+import { cookies } from "next/headers";
 import { db, exactIlike, sameText } from "./db";
 import { ping, topics } from "./realtime";
-import { createRequest, EngineError } from "./requests";
+import { EngineError } from "./requests";
+import { syncRequestToWorkpeg } from "./workpeg";
 import { todayISO } from "./format";
 import type { Actor, Guest, Hotel, Reservation, Room, RoomStatus, Service, Staff } from "./types";
+import { getAccessibleHotels, getHotelAccess } from "./tenant-access";
+import { supabaseServer } from "./supabase/server";
+import { localDateTimeToUtc } from "./timezone";
 
 export async function getHotel(): Promise<Hotel> {
-  const slug = process.env.NEXORA_HOTEL_SLUG?.trim() || "amber-coast";
-  const { data } = await db().from("hotels").select("*").eq("slug", slug).maybeSingle();
-  if (data) return data as Hotel;
-  const { data: first } = await db().from("hotels").select("*").order("created_at").limit(1).maybeSingle();
-  if (!first) throw new Error("No hotel found. Run `npm run db:seed` first.");
-  return first as Hotel;
+  const supabase = await supabaseServer();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+
+  // Authenticated users resolve only through their verified tenant memberships.
+  // A selected property cookie is a preference, never an authority by itself.
+  if (!authError && user) {
+    const cookieStore = await cookies();
+    const selectedHotelId = cookieStore.get("nexora_active_hotel")?.value;
+    if (selectedHotelId) {
+      const access = await getHotelAccess(selectedHotelId);
+      if (access) {
+        const { data, error } = await db().from("hotels").select("*").eq("id", selectedHotelId).maybeSingle();
+        if (error) throw new Error(`Could not load the selected hotel: ${error.message}`);
+        if (data) return data as Hotel;
+      }
+    }
+
+    const accessibleHotels = await getAccessibleHotels();
+    if (accessibleHotels.length === 1) return accessibleHotels[0];
+    if (accessibleHotels.length > 1) {
+      throw new Error("Choose a property from your NEXORA portfolio before opening this page.");
+    }
+    throw new Error("Your account has no active hotel membership.");
+  }
+
+  // Unauthenticated public/demo surfaces may use an explicit demo hotel slug.
+  const slug = process.env.NEXORA_HOTEL_SLUG?.trim();
+  if (slug) {
+    const { data, error } = await db().from("hotels").select("*").eq("slug", slug).maybeSingle();
+    if (error) throw new Error(`Could not resolve configured hotel: ${error.message}`);
+    if (!data) throw new Error(`Configured hotel "${slug}" was not found.`);
+    return data as Hotel;
+  }
+
+  // Preserve a single-hotel demo, but never guess between multiple tenants.
+  const { data, error } = await db().from("hotels").select("*").order("created_at").limit(2);
+  if (error) throw new Error(`Could not resolve hotel: ${error.message}`);
+  if (!data?.length) throw new Error("No hotel found. Run `npm run db:seed` first.");
+  if (data.length > 1) {
+    throw new Error("Multiple hotels are configured. Set NEXORA_HOTEL_SLUG for public demo surfaces or use an authenticated tenant context.");
+  }
+  return data[0] as Hotel;
 }
 
 export async function listServices(hotelId: string, opts: { guestVisibleOnly?: boolean } = {}): Promise<Service[]> {
@@ -152,15 +193,21 @@ export function guestLink(token: string): string {
   return `${base}/g/${token}`;
 }
 
-function checkoutInstant(hotel: Pick<Hotel, "check_out_time">, checkOut: string): string {
-  // Hotels in this MVP are in Africa/Lagos (UTC+1, no daylight saving).
-  return new Date(`${checkOut}T${hotel.check_out_time || "12:00"}:00+01:00`).toISOString();
+function checkoutInstant(hotel: Pick<Hotel, "check_out_time" | "timezone">, checkOut: string): string {
+  try {
+    return localDateTimeToUtc(checkOut, hotel.check_out_time || "12:00", hotel.timezone || "Africa/Lagos");
+  } catch {
+    throw new EngineError("The hotel's checkout date, time, or timezone is invalid.", "invalid");
+  }
 }
 
 export async function issueGuestAccess(reservationId: string): Promise<{ token: string; code: string }> {
   const res = await getReservation(reservationId);
   if (!res) throw new EngineError("Reservation not found.", "not_found");
-  const { data: hotel } = await db().from("hotels").select("check_out_time").eq("id", res.hotel_id).single();
+  if (!["confirmed", "checked_in"].includes(res.status)) {
+    throw new EngineError("Guest access can only be issued for a confirmed or checked-in reservation.", "conflict");
+  }
+  const { data: hotel } = await db().from("hotels").select("check_out_time, timezone").eq("id", res.hotel_id).single();
   const token = randomBytes(18).toString("base64url");
   const code = String(randomInt(100000, 1000000));
   const { error } = await db()
@@ -168,7 +215,7 @@ export async function issueGuestAccess(reservationId: string): Promise<{ token: 
     .update({
       access_token: token,
       access_code: code,
-      access_expires_at: checkoutInstant(hotel ?? { check_out_time: "12:00" }, res.check_out),
+      access_expires_at: checkoutInstant(hotel ?? { check_out_time: "12:00", timezone: "Africa/Lagos" }, res.check_out),
       access_revoked_at: null,
     })
     .eq("id", reservationId);
@@ -184,13 +231,38 @@ export async function revokeGuestAccess(reservationId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function checkIn(reservationId: string): Promise<ReservationView> {
+export async function checkIn(reservationId: string, actorUserId?: string): Promise<ReservationView> {
   const res = await getReservation(reservationId);
   if (!res) throw new EngineError("Reservation not found.", "not_found");
   if (res.status !== "confirmed") throw new EngineError("Only a confirmed reservation can be checked in.", "conflict");
-  await db().from("reservations").update({ status: "checked_in" }).eq("id", res.id);
-  await db().from("rooms").update({ status: "occupied", status_note: null, updated_at: new Date().toISOString() }).eq("id", res.room_id);
-  if (!res.access_token || res.access_revoked_at) await issueGuestAccess(res.id);
+
+  const { data: hotel, error: hotelError } = await db()
+    .from("hotels")
+    .select("check_out_time, timezone")
+    .eq("id", res.hotel_id)
+    .single();
+  if (hotelError || !hotel) throw new EngineError("Could not load the hotel's checkout settings.", "invalid");
+
+  const token = randomBytes(18).toString("base64url");
+  const code = String(randomInt(100000, 1000000));
+  const expiresAt = checkoutInstant(hotel, res.check_out);
+  const { data, error } = await db().rpc("nexora_check_in_reservation", {
+    p_reservation_id: res.id,
+    p_user_id: actorUserId ?? null,
+    p_access_token: token,
+    p_access_code: code,
+    p_access_expires_at: expiresAt,
+  });
+  if (error || data !== true) {
+    const message = error?.message ?? "The room or reservation changed before check-in.";
+    throw new EngineError(
+      /room is not available|room is not ready/i.test(message)
+        ? "This room is not ready for check-in. It must be marked Available first."
+        : "Could not check in this guest. Refresh the reservation and try again.",
+      "conflict",
+    );
+  }
+
   announceHotel(res.hotel_id, "reservation", { room: res.room.number, status: "checked_in" });
   return (await getReservation(res.id))!;
 }
@@ -199,22 +271,39 @@ export async function checkIn(reservationId: string): Promise<ReservationView> {
  * Checkout = one click that joins three departments: guest access is revoked,
  * the room goes to Cleaning, and housekeeping gets a cleaning task.
  */
-export async function checkOut(reservationId: string, actor: Actor): Promise<ReservationView> {
+export async function checkOut(
+  reservationId: string,
+  actor: Actor,
+  actorUserId?: string,
+): Promise<ReservationView> {
   const res = await getReservation(reservationId);
   if (!res) throw new EngineError("Reservation not found.", "not_found");
   if (res.status !== "checked_in") throw new EngineError("Only an in-house guest can be checked out.", "conflict");
-  const now = new Date().toISOString();
-  await db().from("reservations").update({ status: "checked_out", access_revoked_at: now }).eq("id", res.id);
-  await db().from("rooms").update({ status: "cleaning", status_note: "Checkout clean", updated_at: now }).eq("id", res.room_id);
-  await createRequest({
-    hotelId: res.hotel_id,
-    roomId: res.room_id,
-    serviceId: "room-cleaning",
-    note: "Checkout clean: prepare the room for the next guest",
-    source: "system",
-    actor: { type: "system", name: `NEXORA (checkout by ${actor.name})` },
+
+  const { data, error } = await db().rpc("nexora_check_out_reservation", {
+    p_reservation_id: res.id,
+    p_user_id: actorUserId ?? null,
+    p_actor_name: actor.name.slice(0, 120),
   });
-  announceHotel(res.hotel_id, "reservation", { room: res.room.number, status: "checked_out" });
+  if (error) {
+    const message = error.message || "";
+    throw new EngineError(
+      /room cleaning service is not configured/i.test(message)
+        ? "This hotel's Room cleaning service is not configured. Ask a manager to review the service catalogue."
+        : "Could not complete checkout. Refresh the reservation and try again.",
+      "conflict",
+    );
+  }
+  const created = (data as { reservation_id: string; request_id: string; request_code: string }[] | null)?.[0];
+  if (!created) throw new EngineError("Checkout was not completed. Please try again.", "conflict");
+
+  // Workpeg is a secondary integration; the hotel transaction is already committed.
+  await syncRequestToWorkpeg(created.request_id);
+  announceHotel(res.hotel_id, "reservation", {
+    room: res.room.number,
+    status: "checked_out",
+    request: created.request_code,
+  });
   return (await getReservation(res.id))!;
 }
 
